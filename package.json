@@ -1,0 +1,53 @@
+{
+  "name": "@niroai/memory",
+  "version": "0.0.1",
+  "description": "Decision memory for codebases. An MCP server that records why code is the way it is, anchors it to the code, and surfaces it when it matters.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "code-memory",
+    "decision-record",
+    "adr",
+    "codebase-knowledge",
+    "agent-memory"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Niro-Intelligence/niro-memory.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Niro-Intelligence/niro-memory/issues"
+  },
+  "homepage": "https://github.com/Niro-Intelligence/niro-memory#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "niro-memory": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "dist/**/*.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && npm run build",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "node --experimental-strip-types --no-warnings --test \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "yaml": "^2.9.0",
+    "zod": "^4.4.3"
+  }
+}

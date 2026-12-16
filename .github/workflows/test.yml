@@ -1,0 +1,84 @@
+# Runs the tests on Linux, macOS and Windows on every push and pull request, and checks that the
+# published package still starts on Node 18, the oldest version package.json promises.
+#
+# Hardened on purpose (decision 01MA00PTVFDW6JHFKA5RDFVD7G): actions are pinned to a full commit
+# SHA, so a moved tag cannot run new code here; the token can only read; checkout does not keep
+# the token on disk; install scripts of dependencies never run.
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tests run straight from TypeScript, which needs Node 22.6 or newer.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  package:
+    name: package on Node 18, and dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # Known vulnerabilities in what users install (dev tools excluded) fail the build.
+      - run: npm audit --omit=dev --audit-level=high
+      # A publish rehearsal that uploads nothing. npm silently drops what it thinks is invalid
+      # (a bin path written "./dist/cli.js" was removed, which would have left `npx
+      # @niroai/memory` with no command), so any "auto-corrected" warning fails the build.
+      - name: npm would publish package.json as written
+        run: |
+          npm publish --dry-run --ignore-scripts > publish.log 2>&1 || { cat publish.log; exit 1; }
+          cat publish.log
+          if grep -q "auto-corrected" publish.log; then echo "npm would change package.json when publishing; run npm pkg fix"; exit 1; fi
+      # What users get is the packed package, not this checkout: pack it, install it into an
+      # empty folder the way npx would, and start it from there on Node 18.
+      - name: pack and install the package into an empty folder
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/user" && cd "$RUNNER_TEMP/user"
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP"/niroai-memory-*.tgz
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 18
+      - name: the installed package starts and answers on Node 18
+        working-directory: ${{ runner.temp }}/user
+        run: |
+          node --version
+          npx --no-install niro-memory install --list > /dev/null
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            | timeout 20 npx --no-install niro-memory | grep -q '"serverInfo"'
