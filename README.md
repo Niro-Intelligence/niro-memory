@@ -189,7 +189,7 @@ You need Node 18 or newer. Pick the way that fits your agent.
 /plugin install niro-memory --marketplace Niro-Intelligence/niro-memory
 ```
 
-On a Claude Code older than 2.1.275, add the marketplace first:
+If your Claude Code doesn't know `--marketplace`, add the marketplace first:
 `/plugin marketplace add Niro-Intelligence/niro-memory`, then `/plugin install niro-memory@niro-memory`.
 From a terminal it's `claude plugin marketplace add Niro-Intelligence/niro-memory` and
 `claude plugin install niro-memory@niro-memory`.
@@ -235,9 +235,9 @@ everything else in the file, saves a copy of the original next to it the first t
 instead. Running it again changes nothing.
 
 For Claude Code it also adds the two hooks to your user settings, unless the plugin is installed,
-in which case it leaves Claude Code alone. If you used the wizard before installing the plugin,
-the older hooks keep quiet once the plugin is on, so you won't see a note twice; to tidy up, remove
-the wizard's entry with `claude mcp remove niro-memory --scope user`. Other clients get the tools
+for you, in which case it leaves Claude Code alone. If you used the wizard before installing the
+plugin, the older hooks keep quiet wherever the plugin is on, so you won't see a note twice; to
+tidy up, remove the wizard's entry with `claude mcp remove niro-memory --scope user`. Other clients get the tools
 only, for now.
 
 When you run it through `npx`, it first copies the package (one file and its licence notices) to

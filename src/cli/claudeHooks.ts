@@ -16,7 +16,7 @@
  */
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { shellQuote } from './hooks.ts';
 import { writeConfig } from './clients.ts';
 import { FileStore } from '../store/fileStore.ts';
@@ -213,33 +213,74 @@ export function defaultClaudeSettingsPath(): string {
 /** What Claude Code calls our plugin: `niro-memory@<marketplace>`. */
 const PLUGIN_ID_PREFIX = 'niro-memory@';
 
-/**
- * True when the niro-memory Claude Code plugin is installed for this user and switched on.
- * The plugin brings its own MCP server and hooks (.claude-plugin/plugin.json), so the wizard
- * then leaves Claude Code alone, and a hook the wizard wrote earlier into settings.json stays
- * quiet rather than show every note twice. Only a user-scope install counts: a plugin installed
- * for one project does not run in the others, where the older hooks are still wanted.
- * Any file that is missing or unreadable means "not installed". Claude Code keeps both files in
- * CLAUDE_CONFIG_DIR when that is set.
- */
-export function claudePluginEnabled(claudeDir: string = process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude')): boolean {
+export interface ClaudePluginState {
+  /** The plugin runs in a session started in this folder: installed for the user or for this
+   * project, and switched on at the setting that decides (local, then project, then user). */
+  active: boolean;
+  /** Installed for the user and switched on in the user settings: it runs in every project
+   * that does not switch it off. */
+  userWide: boolean;
+}
+
+function readJsonFile(path: string): unknown {
   try {
-    const installed = JSON.parse(readFileSync(join(claudeDir, 'plugins', 'installed_plugins.json'), 'utf8')) as {
-      plugins?: Record<string, unknown>;
-    };
-    const settings = JSON.parse(readFileSync(join(claudeDir, 'settings.json'), 'utf8')) as {
-      enabledPlugins?: Record<string, unknown>;
-    };
-    return Object.entries(installed.plugins ?? {}).some(
-      ([id, entries]) =>
-        id.startsWith(PLUGIN_ID_PREFIX) &&
-        Array.isArray(entries) &&
-        entries.some((e) => (e as { scope?: unknown } | null)?.scope === 'user') &&
-        settings.enabledPlugins?.[id] === true,
-    );
+    return JSON.parse(readFileSync(path, 'utf8')) as unknown;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+function enabledIn(path: string, id: string): boolean | undefined {
+  const value = (readJsonFile(path) as { enabledPlugins?: Record<string, unknown> } | undefined)?.enabledPlugins?.[id];
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+function isSameOrInside(dir: string, root: string): boolean {
+  const rel = relative(resolve(root), resolve(dir));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+/**
+ * Whether the niro-memory Claude Code plugin runs in a session started in `cwd`. The plugin
+ * brings its own MCP server and hooks (dist/.claude-plugin/plugin.json), so a hook the wizard
+ * wrote earlier into the user settings stays quiet wherever the plugin is active, and every note
+ * is shown once. Installs are read from `plugins/installed_plugins.json`: a user install counts
+ * everywhere, a project or local install only inside its `projectPath`. Whether it is switched on
+ * follows Claude Code's settings order: `.claude/settings.local.json`, then `.claude/settings.json`
+ * in the project (the nearest folder up from `cwd` that sets it), then the user settings. So a
+ * project that switches the plugin off keeps the wizard's hooks. Any file that is missing or
+ * unreadable counts as not installed. Claude Code keeps its files in CLAUDE_CONFIG_DIR when set.
+ */
+export function claudePlugin(cwd: string, claudeDir: string = process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude')): ClaudePluginState {
+  const none = { active: false, userWide: false };
+  const installed = readJsonFile(join(claudeDir, 'plugins', 'installed_plugins.json')) as { plugins?: Record<string, unknown> } | undefined;
+  const userSettings = join(claudeDir, 'settings.json');
+  let state = none;
+  for (const [id, entries] of Object.entries(installed?.plugins ?? {})) {
+    if (!id.startsWith(PLUGIN_ID_PREFIX) || !Array.isArray(entries)) continue;
+    const scopes = entries as Array<{ scope?: unknown; projectPath?: unknown } | null>;
+    const forUser = scopes.some((e) => e?.scope === 'user');
+    const forHere = scopes.some(
+      (e) => (e?.scope === 'project' || e?.scope === 'local') && typeof e.projectPath === 'string' && isSameOrInside(cwd, e.projectPath),
+    );
+    const userOn = enabledIn(userSettings, id) === true;
+    let decided: boolean | undefined;
+    for (let dir = resolve(cwd); decided === undefined; ) {
+      const claude = join(dir, '.claude');
+      if (resolve(claude) !== resolve(claudeDir)) {
+        decided = enabledIn(join(claude, 'settings.local.json'), id) ?? enabledIn(join(claude, 'settings.json'), id);
+      }
+      const parent = dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+    const on = decided ?? userOn;
+    state = {
+      active: state.active || ((forUser || forHere) && on),
+      userWide: state.userWide || (forUser && userOn),
+    };
+  }
+  return state;
 }
 
 /** Ends every hook command we write, as a shell comment, so we can tell our hooks apart. */

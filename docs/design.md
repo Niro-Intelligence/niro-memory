@@ -953,13 +953,14 @@ Since 2026-12-18 there is a second route, the one agents' users already know: pl
 server is bundled into one file, `dist/cli.js`, with its libraries inside, and that one file is
 what every route runs: the npm package, the wizard's copy in `app/`, and the plugins.
 
-- **Claude Code** (and GitHub Copilot CLI and VS Code, which read the same format): the
-  marketplace in `.claude-plugin/marketplace.json` installs `dist/`, which holds the bundled
+- **Claude Code**: the marketplace in `.claude-plugin/marketplace.json` installs `dist/`, which holds the bundled
   file, the plugin manifest and the two hooks, all written by `scripts/build.mjs`. The plugin is
   `dist/` and not the repository because Claude Code runs `npm install` on a plugin folder that
-  holds a package.json and a lock file: 97 packages and 70 MB, measured.
+  holds a package.json and a lock file: 97 packages and 70 MB, measured. GitHub Copilot CLI and
+  VS Code say in their documentation that they read this format; not tried here.
 - **Gemini CLI and Cursor**: manifests at the repository root (`gemini-extension.json`,
-  `.cursor-plugin/plugin.json`) start the same file. Tools only: their hooks receive different
+  `.cursor-plugin/plugin.json`) are written to start the same file, following each client's
+  documentation; neither has been run in that client. Tools only: their hooks receive different
   input, which needs an adapter (12.7).
 - **Codex and the rest**: the wizard. A Codex plugin is not possible yet, because Codex does not
   expand the plugin folder in its MCP settings (openai/codex issue 19582), and the workaround of
@@ -970,9 +971,14 @@ Nothing is fetched when a session starts. Running through `npx` instead costs ab
 second per start and hangs for 70 seconds before failing when the registry cannot be reached,
 even for a cached, pinned version (measured 2026-12-17); a hook pays that on every prompt.
 
-When both routes are installed for Claude Code, the plugin wins: the wizard leaves Claude Code
-alone, and a hook the wizard wrote earlier exits without output when the plugin is on
-(`claudePluginEnabled`), so a note is never shown twice.
+When both routes are installed for Claude Code, the plugin wins. The wizard leaves Claude Code
+alone when the plugin is installed for the user. A hook the wizard wrote earlier exits without
+output wherever the plugin is active (`claudePlugin`): installed for the user or for that
+project, and switched on by the setting that decides (local, then project, then user settings).
+Without that, both hooks would run at the same moment and the note would show twice. A project
+that switches the plugin off keeps the wizard's hooks. One case is left to the user: with the
+plugin installed for a single project and the wizard's MCP entry also present, that project sees
+the tools twice until one of the two is removed.
 
 ### 12.7 Adapters
 

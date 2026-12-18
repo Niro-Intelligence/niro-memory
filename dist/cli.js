@@ -2992,7 +2992,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve5.call(this, root, ref);
+      let _sch = resolve6.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
@@ -3019,7 +3019,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve5(root, ref) {
+    function resolve6(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -3883,7 +3883,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve5(baseURI, relativeURI, options) {
+    function resolve6(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -3919,50 +3919,50 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative4, options, skipNormalization) {
+    function resolveComponent(base, relative5, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
         base = parse3(serialize(base, options), options);
-        relative4 = parse3(serialize(relative4, options), options);
+        relative5 = parse3(serialize(relative5, options), options);
       }
       options = options || {};
-      if (!options.tolerant && relative4.scheme) {
-        target.scheme = relative4.scheme;
-        target.userinfo = relative4.userinfo;
-        target.host = relative4.host;
-        target.port = relative4.port;
-        target.path = removeDotSegments(relative4.path || "");
-        target.query = relative4.query;
+      if (!options.tolerant && relative5.scheme) {
+        target.scheme = relative5.scheme;
+        target.userinfo = relative5.userinfo;
+        target.host = relative5.host;
+        target.port = relative5.port;
+        target.path = removeDotSegments(relative5.path || "");
+        target.query = relative5.query;
       } else {
-        if (relative4.userinfo !== void 0 || relative4.host !== void 0 || relative4.port !== void 0) {
-          target.userinfo = relative4.userinfo;
-          target.host = relative4.host;
-          target.port = relative4.port;
-          target.path = removeDotSegments(relative4.path || "");
-          target.query = relative4.query;
+        if (relative5.userinfo !== void 0 || relative5.host !== void 0 || relative5.port !== void 0) {
+          target.userinfo = relative5.userinfo;
+          target.host = relative5.host;
+          target.port = relative5.port;
+          target.path = removeDotSegments(relative5.path || "");
+          target.query = relative5.query;
         } else {
-          if (!relative4.path) {
+          if (!relative5.path) {
             target.path = base.path;
-            if (relative4.query !== void 0) {
-              target.query = relative4.query;
+            if (relative5.query !== void 0) {
+              target.query = relative5.query;
             } else {
               target.query = base.query;
             }
           } else {
-            if (relative4.path[0] === "/") {
-              target.path = removeDotSegments(relative4.path);
+            if (relative5.path[0] === "/") {
+              target.path = removeDotSegments(relative5.path);
             } else {
               const baseHasAuthority = base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0;
               if (baseHasAuthority && !base.path) {
-                target.path = "/" + relative4.path;
+                target.path = "/" + relative5.path;
               } else if (!base.path) {
-                target.path = relative4.path;
+                target.path = relative5.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative4.path;
+                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative5.path;
               }
               target.path = base.scheme === void 0 && !baseHasAuthority && target.path[0] !== "/" ? removeDotSegmentsRelative(target.path) : removeDotSegments(target.path);
             }
-            target.query = relative4.query;
+            target.query = relative5.query;
           }
           target.userinfo = base.userinfo;
           target.host = base.host;
@@ -3970,7 +3970,7 @@ var require_fast_uri = __commonJS({
         }
         target.scheme = base.scheme;
       }
-      target.fragment = relative4.fragment;
+      target.fragment = relative5.fragment;
       return target;
     }
     function equal(uriA, uriB, options) {
@@ -4274,7 +4274,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve5,
+      resolve: resolve6,
       resolveComponent,
       equal,
       serialize,
@@ -14592,7 +14592,7 @@ var require_dist2 = __commonJS({
 
 // src/cli.ts
 import { existsSync as existsSync17, readFileSync as readFileSync11 } from "node:fs";
-import { dirname as dirname9, join as join20, resolve as resolve4 } from "node:path";
+import { dirname as dirname10, join as join20, resolve as resolve5 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
@@ -23294,7 +23294,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve5) {
+function isRecursive(inst, stack, resolve6) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -23304,7 +23304,7 @@ function isRecursive(inst, stack, resolve5) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve5);
+      const answer = isRecursive(child, stack, resolve6);
       if (answer > result)
         result = answer;
     }
@@ -23315,7 +23315,7 @@ function isRecursive(inst, stack, resolve5) {
       const desc = Object.getOwnPropertyDescriptor(sh, key2);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve6) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -23379,7 +23379,7 @@ function isRecursive(inst, stack, resolve5) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve6 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -41817,7 +41817,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
+        await new Promise((resolve6) => setTimeout(resolve6, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error62) {
@@ -41834,7 +41834,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve6, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -41912,7 +41912,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve5(parseResult.data);
+            resolve6(parseResult.data);
           }
         } catch (error62) {
           reject(error62);
@@ -42174,12 +42174,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve6, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve5, interval);
+      const timeoutId = setTimeout(resolve6, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -43319,7 +43319,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
+      await new Promise((resolve6) => setTimeout(resolve6, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -43983,12 +43983,12 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve5) => {
+    return new Promise((resolve6) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve5();
+        resolve6();
       } else {
-        this._stdout.once("drain", resolve5);
+        this._stdout.once("drain", resolve6);
       }
     });
   }
@@ -47561,7 +47561,7 @@ function chooseMany(items, initial, pad = "  ") {
 `);
     drawn = lines.length;
   };
-  return new Promise((resolve5) => {
+  return new Promise((resolve6) => {
     emitKeypressEvents(input2);
     const wasRaw = input2.isRaw;
     input2.setRawMode(true);
@@ -47586,7 +47586,7 @@ function chooseMany(items, initial, pad = "  ") {
         clearScreenDown(out);
         out.write(`${pad}${paint("32", "Chosen:")} ${state.done.map((i) => items[i].label).join(", ")}
 `);
-        resolve5(answer(state.done));
+        resolve6(answer(state.done));
         return;
       }
       draw();
@@ -47599,7 +47599,7 @@ function chooseMany(items, initial, pad = "  ") {
 // src/cli/claudeHooks.ts
 import { closeSync, existsSync as existsSync15, fstatSync, openSync, readFileSync as readFileSync10, readSync } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { join as join18 } from "node:path";
+import { dirname as dirname9, isAbsolute as isAbsolute4, join as join18, relative as relative4, resolve as resolve4 } from "node:path";
 
 // src/retrieval/shown.ts
 import { existsSync as existsSync14, mkdirSync as mkdirSync7, readFileSync as readFileSync9, readdirSync as readdirSync6, renameSync as renameSync7, rmSync as rmSync4, statSync as statSync8, writeFileSync as writeFileSync6 } from "node:fs";
@@ -47750,9 +47750,9 @@ async function runEditHook(input2, env = process.env) {
   if (file2 === void 0 || file2.length === 0) return "";
   const home = resolveHome(cwd, [file2]);
   const placed = home.paths[0];
-  const relative4 = placed?.relative ?? file2;
+  const relative5 = placed?.relative ?? file2;
   const contexts = [{ store: new FileStore(home.storeRoot), repoRoot: home.repoRoot }];
-  const result = await recall(contexts, { file: relative4 });
+  const result = await recall(contexts, { file: relative5 });
   const shown2 = result.shown ?? [];
   logRead(
     {
@@ -47772,7 +47772,7 @@ async function runEditHook(input2, env = process.env) {
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      additionalContext: `niro-memory, recorded about ${relative4} (read before editing it):
+      additionalContext: `niro-memory, recorded about ${relative5} (read before editing it):
 ${result.text}`
     }
   });
@@ -47782,16 +47782,51 @@ function defaultClaudeSettingsPath() {
   return join18(homedir3(), ".claude", "settings.json");
 }
 var PLUGIN_ID_PREFIX = "niro-memory@";
-function claudePluginEnabled(claudeDir = process.env["CLAUDE_CONFIG_DIR"] ?? join18(homedir3(), ".claude")) {
+function readJsonFile(path) {
   try {
-    const installed = JSON.parse(readFileSync10(join18(claudeDir, "plugins", "installed_plugins.json"), "utf8"));
-    const settings = JSON.parse(readFileSync10(join18(claudeDir, "settings.json"), "utf8"));
-    return Object.entries(installed.plugins ?? {}).some(
-      ([id, entries]) => id.startsWith(PLUGIN_ID_PREFIX) && Array.isArray(entries) && entries.some((e) => e?.scope === "user") && settings.enabledPlugins?.[id] === true
-    );
+    return JSON.parse(readFileSync10(path, "utf8"));
   } catch {
-    return false;
+    return void 0;
   }
+}
+function enabledIn(path, id) {
+  const value = readJsonFile(path)?.enabledPlugins?.[id];
+  return typeof value === "boolean" ? value : void 0;
+}
+function isSameOrInside(dir, root) {
+  const rel = relative4(resolve4(root), resolve4(dir));
+  return rel === "" || !rel.startsWith("..") && !isAbsolute4(rel);
+}
+function claudePlugin(cwd, claudeDir = process.env["CLAUDE_CONFIG_DIR"] ?? join18(homedir3(), ".claude")) {
+  const none = { active: false, userWide: false };
+  const installed = readJsonFile(join18(claudeDir, "plugins", "installed_plugins.json"));
+  const userSettings = join18(claudeDir, "settings.json");
+  let state = none;
+  for (const [id, entries] of Object.entries(installed?.plugins ?? {})) {
+    if (!id.startsWith(PLUGIN_ID_PREFIX) || !Array.isArray(entries)) continue;
+    const scopes = entries;
+    const forUser = scopes.some((e) => e?.scope === "user");
+    const forHere = scopes.some(
+      (e) => (e?.scope === "project" || e?.scope === "local") && typeof e.projectPath === "string" && isSameOrInside(cwd, e.projectPath)
+    );
+    const userOn = enabledIn(userSettings, id) === true;
+    let decided;
+    for (let dir = resolve4(cwd); decided === void 0; ) {
+      const claude = join18(dir, ".claude");
+      if (resolve4(claude) !== resolve4(claudeDir)) {
+        decided = enabledIn(join18(claude, "settings.local.json"), id) ?? enabledIn(join18(claude, "settings.json"), id);
+      }
+      const parent = dirname9(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+    const on = decided ?? userOn;
+    state = {
+      active: state.active || (forUser || forHere) && on,
+      userWide: state.userWide || forUser && userOn
+    };
+  }
+  return state;
 }
 var OWNER_MARK = "# niro-memory";
 function isOurs(command2, verb) {
@@ -47858,7 +47893,7 @@ function clientListText() {
   return CLIENTS.map((c) => `  ${c.id.padEnd(width)}  ${c.name}`).join("\n");
 }
 function installClients(input2) {
-  const { ids, cliPath: cliPath2, claudeSettingsPath, env, write, claudePlugin = false } = input2;
+  const { ids, cliPath: cliPath2, claudeSettingsPath, env, write, claudePlugin: claudePlugin2 = false } = input2;
   const server = serverCommand(cliPath2);
   const results = [];
   let hooksInstalled = false;
@@ -47873,7 +47908,7 @@ ${genericSnippet(server)}
     }
     const client = findClient(id);
     if (client === void 0) continue;
-    if (id === "claude-code" && claudePlugin) {
+    if (id === "claude-code" && claudePlugin2) {
       write(`  ${client.name.padEnd(width)}  left alone: the niro-memory plugin is installed and brings the tools and hooks
 `);
       continue;
@@ -48128,7 +48163,7 @@ var repoRoot = findRepoRoot() ?? process.cwd();
 var storeRoot = findStoreRoot();
 var cliPath = fileURLToPath(import.meta.url);
 function lastingCliPath() {
-  const appRoot = resolve4(userDir(), "app");
+  const appRoot = resolve5(userDir(), "app");
   const copy = ensureStableCopy(cliPath, appRoot);
   if (copy.outcome === "copied") process.stdout.write(`Copied niro-memory to ${appRoot}, so hooks keep working after npm cleans its cache.
 `);
@@ -48160,12 +48195,12 @@ function flag(name) {
   return hit === void 0 ? void 0 : hit.slice(name.length + 3);
 }
 async function runHook(verb) {
-  if (!argv.includes("--plugin") && claudePluginEnabled()) process.exit(0);
   const limit = Number.parseInt(process.env["NIRO_MEMORY_HOOK_LIMIT_MS"] ?? "2000", 10);
   const timer = setTimeout(() => process.exit(0), limit);
   try {
     const raw = readFileSync11(0, "utf8");
     const input2 = raw.trim().length === 0 ? {} : JSON.parse(raw);
+    if (!argv.includes("--plugin") && claudePlugin(input2.cwd ?? process.cwd()).active) process.exit(0);
     const output2 = verb === "prompt" ? runPromptHook(input2) : verb === "edit" ? await runEditHook(input2) : "";
     clearTimeout(timer);
     if (output2.length > 0) process.stdout.write(`${output2}
@@ -48215,14 +48250,14 @@ ${clientListText()}
     }
     process.stdout.write("\n");
     const given = flag("cli");
-    const installCli = given !== void 0 ? resolve4(given) : lastingCliPath();
+    const installCli = given !== void 0 ? resolve5(given) : lastingCliPath();
     const settingsGiven = flag("settings");
     const claudeSettingsPath = settingsGiven ?? defaultClaudeSettingsPath();
     const { results, succeeded, hooksInstalled } = installClients({
       ids,
       cliPath: installCli,
       claudeSettingsPath,
-      claudePlugin: settingsGiven === void 0 ? claudePluginEnabled() : claudePluginEnabled(dirname9(settingsGiven)),
+      claudePlugin: (settingsGiven === void 0 ? claudePlugin(process.cwd()) : claudePlugin(process.cwd(), dirname10(settingsGiven))).userWide,
       env: machineEnvironment(),
       write: (text) => process.stdout.write(text)
     });

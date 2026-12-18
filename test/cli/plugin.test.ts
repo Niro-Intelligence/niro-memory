@@ -3,8 +3,9 @@
  * to the install wizard
  * Type: Unit and Integration (real files, real subprocess for the CLI hook, isolated home)
  * Covers:
- *   - claudePluginEnabled: a user-scope install that is switched on counts; a project-scope
- *     install, a switched-off plugin, another plugin and missing or broken files do not
+ *   - claudePlugin: active for a user install that is switched on, and inside its project for a
+ *     project or local install; project and local settings decide over the user settings;
+ *     another plugin and missing or broken files do not count
  *   - the wizard leaves Claude Code alone when the plugin is on, and still does the other clients
  *   - a hook the wizard wrote earlier stays quiet once the plugin is on; the plugin's own hook
  *     (with --plugin) still prints the note
@@ -25,7 +26,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { claudePluginEnabled, installClaudeHooks, HOOK_TIMEOUT_SECONDS } from '../../src/cli/claudeHooks.ts';
+import { claudePlugin, installClaudeHooks, HOOK_TIMEOUT_SECONDS } from '../../src/cli/claudeHooks.ts';
 import { installClients } from '../../src/cli/install.ts';
 import type { Environment } from '../../src/cli/clients.ts';
 import { FileStore } from '../../src/store/fileStore.ts';
@@ -46,7 +47,7 @@ beforeEach(() => {
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
 /** A Claude Code config folder as Claude Code leaves it after `/plugin install`. */
-function claudeDir(plugins: Record<string, Array<{ scope: string }>>, enabled: Record<string, boolean>): string {
+function claudeDir(plugins: Record<string, Array<{ scope: string; projectPath?: string }>>, enabled: Record<string, boolean>): string {
   const dir = join(home, '.claude');
   mkdirSync(join(dir, 'plugins'), { recursive: true });
   writeFileSync(join(dir, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2, plugins }));
@@ -54,20 +55,59 @@ function claudeDir(plugins: Record<string, Array<{ scope: string }>>, enabled: R
   return dir;
 }
 
-// Workflow: someone installed the plugin and later runs the wizard, or still has the wizard's
-// hooks from before. Only a plugin that really runs everywhere may silence the older hooks.
-test('claudePluginEnabled_onlyAUserScopeInstallThatIsSwitchedOnCounts', () => {
-  const id = 'niro-memory@niro-memory';
-  assert.equal(claudePluginEnabled(claudeDir({ [id]: [{ scope: 'user' }] }, { [id]: true })), true);
-  assert.equal(claudePluginEnabled(claudeDir({ [id]: [{ scope: 'project' }] }, { [id]: true })), false, 'one project only');
-  assert.equal(claudePluginEnabled(claudeDir({ [id]: [{ scope: 'user' }] }, { [id]: false })), false, 'switched off');
-  assert.equal(claudePluginEnabled(claudeDir({ [id]: [{ scope: 'user' }] }, {})), false, 'never switched on');
-  assert.equal(claudePluginEnabled(claudeDir({ 'other@niro-memory': [{ scope: 'user' }] }, { 'other@niro-memory': true })), false);
-  // Installed from a fork's marketplace: still ours.
-  assert.equal(claudePluginEnabled(claudeDir({ 'niro-memory@fork': [{ scope: 'user' }] }, { 'niro-memory@fork': true })), true);
-  assert.equal(claudePluginEnabled(join(home, 'nowhere')), false, 'no Claude Code at all');
+/** A project's own .claude settings file, as `/plugin install --scope project|local` writes it. */
+function projectSetting(project: string, file: 'settings.json' | 'settings.local.json', enabled: Record<string, boolean>): void {
+  mkdirSync(join(project, '.claude'), { recursive: true });
+  writeFileSync(join(project, '.claude', file), JSON.stringify({ enabledPlugins: enabled }));
+}
+
+const ID = 'niro-memory@niro-memory';
+
+// Workflow: someone installed the plugin and still has the wizard's hooks from before. The older
+// hooks may stay quiet only where the plugin really runs, or a note shows twice (both hooks run at
+// the same moment) or not at all.
+test('claudePlugin_activeOnlyWhereClaudeCodeRunsIt', () => {
+  const project = join(home, 'work', 'app');
+  const elsewhere = join(home, 'work', 'other');
+  mkdirSync(join(project, 'src'), { recursive: true });
+  mkdirSync(elsewhere, { recursive: true });
+  const both = (state: { active: boolean; userWide: boolean }): string => `${state.active}/${state.userWide}`;
+
+  let dir = claudeDir({ [ID]: [{ scope: 'user' }] }, { [ID]: true });
+  assert.equal(both(claudePlugin(elsewhere, dir)), 'true/true', 'user install, switched on');
+  dir = claudeDir({ [ID]: [{ scope: 'user' }] }, { [ID]: false });
+  assert.equal(both(claudePlugin(elsewhere, dir)), 'false/false', 'switched off');
+  dir = claudeDir({ [ID]: [{ scope: 'user' }] }, {});
+  assert.equal(both(claudePlugin(elsewhere, dir)), 'false/false', 'never switched on');
+
+  // Installed for one project only: active in it and below it, not elsewhere, never user-wide.
+  dir = claudeDir({ [ID]: [{ scope: 'project', projectPath: project }] }, {});
+  projectSetting(project, 'settings.json', { [ID]: true });
+  assert.equal(both(claudePlugin(join(project, 'src'), dir)), 'true/false', 'project install, inside it');
+  assert.equal(both(claudePlugin(elsewhere, dir)), 'false/false', 'project install, another project');
+  rmSync(join(project, '.claude'), { recursive: true, force: true });
+
+  // A local install records its switch in settings.local.json.
+  dir = claudeDir({ [ID]: [{ scope: 'local', projectPath: project }] }, {});
+  projectSetting(project, 'settings.local.json', { [ID]: true });
+  assert.equal(claudePlugin(project, dir).active, true, 'local install');
+  rmSync(join(project, '.claude'), { recursive: true, force: true });
+
+  // On for the user, switched off in one project: there the older hooks must keep working.
+  dir = claudeDir({ [ID]: [{ scope: 'user' }] }, { [ID]: true });
+  projectSetting(project, 'settings.json', { [ID]: false });
+  assert.equal(both(claudePlugin(project, dir)), 'false/true', 'switched off for this project');
+  projectSetting(project, 'settings.local.json', { [ID]: true });
+  assert.equal(claudePlugin(project, dir).active, true, 'settings.local.json wins over settings.json');
+  rmSync(join(project, '.claude'), { recursive: true, force: true });
+
+  dir = claudeDir({ 'other@niro-memory': [{ scope: 'user' }] }, { 'other@niro-memory': true });
+  assert.equal(claudePlugin(elsewhere, dir).active, false, 'another plugin');
+  dir = claudeDir({ 'niro-memory@fork': [{ scope: 'user' }] }, { 'niro-memory@fork': true });
+  assert.equal(claudePlugin(elsewhere, dir).active, true, "installed from a fork's marketplace: still ours");
+  assert.equal(claudePlugin(elsewhere, join(home, 'nowhere')).active, false, 'no Claude Code at all');
   writeFileSync(join(home, '.claude', 'plugins', 'installed_plugins.json'), '{ not json');
-  assert.equal(claudePluginEnabled(join(home, '.claude')), false, 'a broken file is not a crash');
+  assert.equal(claudePlugin(elsewhere, join(home, '.claude')).active, false, 'a broken file is not a crash');
 });
 
 // Workflow: the plugin is installed, then the person runs `npx @niroai/memory install` and ticks
@@ -115,7 +155,7 @@ test('cliHook_pluginOn_theWizardsHookIsQuietAndThePluginsHookPrints', async () =
     await note('decision', 'src/log/Logger.ts', 'Log lines carry ids and never content, because the log ships to a third party.');
     const transcript = join(home, 't.jsonl');
     writeFileSync(transcript, `${JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Shall I add co-change coupling detection to the importer?' }] } })}\n`);
-    claudeDir({ 'niro-memory@niro-memory': [{ scope: 'user' }] }, { 'niro-memory@niro-memory': true });
+    claudeDir({ [ID]: [{ scope: 'user' }] }, { [ID]: true });
     // HOME and USERPROFILE point at the scratch home, so the real machine's plugins are never read.
     const env = { ...process.env, NIRO_MEMORY_HOME: join(home, 'nm'), HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, '.claude') };
     const run = (session: string, extra: string[]): string =>
@@ -125,6 +165,11 @@ test('cliHook_pluginOn_theWizardsHookIsQuietAndThePluginsHookPrints', async () =
       });
     assert.equal(run('a', []), '', "the wizard's hook printed while the plugin is on");
     assert.match(run('b', ['--plugin']), new RegExp(id));
+    // Installed for this one project only: the wizard's hook is quiet here too.
+    claudeDir({ 'niro-memory@niro-memory': [{ scope: 'project', projectPath: repo.dir }] }, {});
+    projectSetting(repo.dir, 'settings.json', { 'niro-memory@niro-memory': true });
+    assert.equal(run('d', []), '', "the wizard's hook printed in a project where the plugin is installed");
+    rmSync(join(repo.dir, '.claude'), { recursive: true, force: true });
     rmSync(join(home, '.claude'), { recursive: true, force: true });
     assert.match(run('c', []), new RegExp(id), 'without the plugin the wizard hook works as before');
   } finally {
@@ -171,4 +216,23 @@ test('manifests_allStartDistCliJsAndCarryPackageJsonsVersion', () => {
   }
   const market = readJson(join(ROOT, '.claude-plugin', 'marketplace.json'));
   assert.deepEqual((market['plugins'] as Array<{ name: string; source: string }>).map((p) => [p.name, p.source]), [['niro-memory', './dist']]);
+});
+
+// Workflow: the person runs the real wizard command with the plugin installed. The CLI must read
+// the plugin state from the folder Claude Code uses (CLAUDE_CONFIG_DIR, or the folder of
+// --settings) and pass it on; checked through the real command, not by calling installClients.
+test('cliInstall_pluginOnForTheUser_claudeCodeLeftAloneThroughTheRealCommand', () => {
+  claudeDir({ [ID]: [{ scope: 'user' }] }, { [ID]: true });
+  const env = { ...process.env, HOME: home, USERPROFILE: home, NIRO_MEMORY_HOME: join(home, 'nm'), CLAUDE_CONFIG_DIR: join(home, '.claude'), PATH: '' };
+  const install = (args: string[]): string =>
+    execFileSync(process.execPath, ['--experimental-strip-types', '--no-warnings', CLI, 'install', '--client=claude-code', '--cli=/opt/m/dist/cli.js', ...args], {
+      cwd: home, env, encoding: 'utf8',
+    });
+  assert.match(install([]), /Claude Code\s+left alone/, 'found through CLAUDE_CONFIG_DIR');
+  const other = join(home, 'elsewhere');
+  mkdirSync(other, { recursive: true });
+  assert.match(install([`--settings=${join(home, '.claude', 'settings.json')}`]), /Claude Code\s+left alone/, 'found through --settings');
+  const out = install([`--settings=${join(other, 'settings.json')}`]);
+  assert.doesNotMatch(out, /left alone/, 'a settings folder without the plugin');
+  assert.ok(readJson(join(other, 'settings.json'))['hooks'], 'the wizard wrote its hooks there');
 });

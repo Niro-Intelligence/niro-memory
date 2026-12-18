@@ -11,7 +11,7 @@
     {
       "name": "niro-memory",
       "source": "./dist",
-      "description": "Decision memory for coding agents: records why code is the way it is, keeps each reason attached to the code it explains, and hands it back before that code is changed.",
+      "description": "Decision memory for codebases. An MCP server that records why code is the way it is, anchors it to the code, and surfaces it when it matters.",
       "category": "development",
       "homepage": "https://github.com/Niro-Intelligence/niro-memory",
       "license": "Apache-2.0",

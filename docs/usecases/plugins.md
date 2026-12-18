@@ -23,7 +23,8 @@ build.
   has no package.json. (With the repository root as the plugin folder it installed 97 packages,
   70 MB, development tools included. Measured with Claude Code 2.1.352 in a scratch home.)
 - `claude mcp list` shows `plugin:niro-memory:niro-memory` as connected.
-- Both hooks are registered (`claude plugin details`): UserPromptSubmit, and PreToolUse on
+- Both hooks are registered (`claude plugin details`; the manifest does not name the hooks file,
+  which Claude Code loads by itself): UserPromptSubmit, and PreToolUse on
   Edit, Write and MultiEdit, with the same matcher and the 5 second timeout the wizard writes.
   test/cli/plugin.test.ts keeps the two definitions the same.
 - Run as Claude Code runs them, the hooks printed the expected note (prompt hook, 317 ms) and gave
@@ -40,11 +41,15 @@ in a scratch home. Automatic updates are off for third-party marketplaces in Cla
 
 - Running the wizard with the plugin on: Claude Code is left alone ("left alone: the niro-memory
   plugin is installed"), the other clients are registered as usual.
-- Wizard hooks written before the plugin: they exit without output once the plugin is installed
-  for the user and switched on, so a note is not shown twice. A plugin installed for one project
-  only does not silence them, because in the other projects they are the only hooks.
+- Wizard hooks written before the plugin: they exit without output wherever the plugin is
+  active, that is installed for the user or for that project (`projectPath`), and switched on by
+  the deciding setting (`.claude/settings.local.json`, then `.claude/settings.json`, then the user
+  settings). Without this both hooks run at the same moment, and the reviewer reproduced the note
+  printing twice in 2 of 3 runs. In a project that switches the plugin off, the wizard's hooks
+  keep working.
 - The wizard's MCP entry stays until the user removes it (`claude mcp remove niro-memory
-  --scope user`); the README says so.
+  --scope user`); the README says so. With the plugin installed for one project only, that
+  project sees the tools twice until one is removed.
 
 ## UC-P4. Gemini CLI and Cursor users
 

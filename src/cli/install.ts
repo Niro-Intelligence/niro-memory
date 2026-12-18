@@ -45,7 +45,7 @@ export interface InstallInput {
   claudeSettingsPath: string;
   env: Environment;
   write: (text: string) => void;
-  /** The niro-memory Claude Code plugin is installed and on (claudePluginEnabled). */
+  /** The niro-memory Claude Code plugin is installed for the user and on (claudePlugin().userWide). */
   claudePlugin?: boolean;
 }
 

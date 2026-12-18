@@ -20,7 +20,7 @@ import { userDir } from './store/userDir.ts';
 import { chooseMany } from './cli/choose.ts';
 import { OTHER, clientListText, installClients, parseClientList } from './cli/install.ts';
 import {
-  claudePluginEnabled,
+  claudePlugin,
   defaultClaudeSettingsPath,
   runEditHook,
   runPromptHook,
@@ -89,14 +89,14 @@ function flag(name: string): string | undefined {
  * writes into the client's settings, so the client never sees a slow hook either.
  */
 async function runHook(verb: string): Promise<void> {
-  // Hooks from the Claude Code plugin pass --plugin. One without it was written into
-  // settings.json by the wizard; once the plugin is on, it stays quiet so notes are not shown twice.
-  if (!argv.includes('--plugin') && claudePluginEnabled()) process.exit(0);
   const limit = Number.parseInt(process.env['NIRO_MEMORY_HOOK_LIMIT_MS'] ?? '2000', 10);
   const timer = setTimeout(() => process.exit(0), limit);
   try {
     const raw = readFileSync(0, 'utf8');
     const input = (raw.trim().length === 0 ? {} : JSON.parse(raw)) as HookInput;
+    // Hooks from the Claude Code plugin pass --plugin. One without it was written into the user
+    // settings by the wizard; where the plugin is active it stays quiet, so a note is shown once.
+    if (!argv.includes('--plugin') && claudePlugin(input.cwd ?? process.cwd()).active) process.exit(0);
     const output = verb === 'prompt' ? runPromptHook(input) : verb === 'edit' ? await runEditHook(input) : '';
     clearTimeout(timer);
     if (output.length > 0) process.stdout.write(`${output}\n`);
@@ -156,7 +156,7 @@ switch (command) {
       ids,
       cliPath: installCli,
       claudeSettingsPath,
-      claudePlugin: settingsGiven === undefined ? claudePluginEnabled() : claudePluginEnabled(dirname(settingsGiven)),
+      claudePlugin: (settingsGiven === undefined ? claudePlugin(process.cwd()) : claudePlugin(process.cwd(), dirname(settingsGiven))).userWide,
       env: machineEnvironment(),
       write: (text) => process.stdout.write(text),
     });

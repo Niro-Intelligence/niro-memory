@@ -88,7 +88,8 @@ writeFileSync(join(outDir, '.claude-plugin', 'plugin.json'), json({
   license: pkg.license,
   keywords: pkg.keywords,
   mcpServers: { 'niro-memory': { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/cli.js'] } },
-  hooks: './hooks/hooks.json',
+  // No "hooks" key: Claude Code loads hooks/hooks.json from the plugin folder by itself, and some
+  // versions refuse a manifest that names that same file again.
 }));
 writeFileSync(join(outDir, 'hooks', 'hooks.json'), json({
   hooks: {

@@ -25,6 +25,5 @@
         "${CLAUDE_PLUGIN_ROOT}/cli.js"
       ]
     }
-  },
-  "hooks": "./hooks/hooks.json"
+  }
 }
