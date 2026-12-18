@@ -47811,13 +47811,15 @@ function claudePlugin(cwd, claudeDir = process.env["CLAUDE_CONFIG_DIR"] ?? join1
     );
     const userOn = enabledIn(userSettings, id) === true;
     let decided;
+    const stop = findRepoRoot(cwd) ?? resolve4(cwd);
+    const notProject = /* @__PURE__ */ new Set([resolve4(claudeDir), resolve4(homedir3(), ".claude")]);
     for (let dir = resolve4(cwd); decided === void 0; ) {
       const claude = join18(dir, ".claude");
-      if (resolve4(claude) !== resolve4(claudeDir)) {
+      if (!notProject.has(resolve4(claude))) {
         decided = enabledIn(join18(claude, "settings.local.json"), id) ?? enabledIn(join18(claude, "settings.json"), id);
       }
       const parent = dirname9(dir);
-      if (parent === dir) break;
+      if (dir === stop || parent === dir) break;
       dir = parent;
     }
     const on = decided ?? userOn;

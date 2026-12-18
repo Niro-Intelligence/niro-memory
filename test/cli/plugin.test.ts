@@ -70,6 +70,7 @@ test('claudePlugin_activeOnlyWhereClaudeCodeRunsIt', () => {
   const project = join(home, 'work', 'app');
   const elsewhere = join(home, 'work', 'other');
   mkdirSync(join(project, 'src'), { recursive: true });
+  mkdirSync(join(project, '.git'), { recursive: true });
   mkdirSync(elsewhere, { recursive: true });
   const both = (state: { active: boolean; userWide: boolean }): string => `${state.active}/${state.userWide}`;
 
@@ -100,6 +101,14 @@ test('claudePlugin_activeOnlyWhereClaudeCodeRunsIt', () => {
   projectSetting(project, 'settings.local.json', { [ID]: true });
   assert.equal(claudePlugin(project, dir).active, true, 'settings.local.json wins over settings.json');
   rmSync(join(project, '.claude'), { recursive: true, force: true });
+
+  // A .claude folder above the project's git root is not the project's, and must not switch the
+  // plugin on (found in review: on Windows the temp folder sits under the real home folder).
+  dir = claudeDir({ [ID]: [{ scope: 'user' }] }, { [ID]: false });
+  projectSetting(join(home, 'work'), 'settings.json', { [ID]: true });
+  assert.equal(claudePlugin(project, dir).active, false, 'a parent folder above the git root decided');
+  assert.equal(claudePlugin(join(project, 'src'), dir).active, false);
+  rmSync(join(home, 'work', '.claude'), { recursive: true, force: true });
 
   dir = claudeDir({ 'other@niro-memory': [{ scope: 'user' }] }, { 'other@niro-memory': true });
   assert.equal(claudePlugin(elsewhere, dir).active, false, 'another plugin');

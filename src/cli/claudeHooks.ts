@@ -247,7 +247,8 @@ function isSameOrInside(dir: string, root: string): boolean {
  * is shown once. Installs are read from `plugins/installed_plugins.json`: a user install counts
  * everywhere, a project or local install only inside its `projectPath`. Whether it is switched on
  * follows Claude Code's settings order: `.claude/settings.local.json`, then `.claude/settings.json`
- * in the project (the nearest folder up from `cwd` that sets it), then the user settings. So a
+ * in the project (the nearest folder from `cwd` up to its git root that sets it), then the user
+ * settings. So a
  * project that switches the plugin off keeps the wizard's hooks. Any file that is missing or
  * unreadable counts as not installed. Claude Code keeps its files in CLAUDE_CONFIG_DIR when set.
  */
@@ -265,13 +266,17 @@ export function claudePlugin(cwd: string, claudeDir: string = process.env['CLAUD
     );
     const userOn = enabledIn(userSettings, id) === true;
     let decided: boolean | undefined;
+    // Only the project's own settings: from cwd up to its git root (cwd alone outside git). A
+    // `.claude` folder further up, or the home folder's, is not this project's and must not decide.
+    const stop = findRepoRoot(cwd) ?? resolve(cwd);
+    const notProject = new Set([resolve(claudeDir), resolve(homedir(), '.claude')]);
     for (let dir = resolve(cwd); decided === undefined; ) {
       const claude = join(dir, '.claude');
-      if (resolve(claude) !== resolve(claudeDir)) {
+      if (!notProject.has(resolve(claude))) {
         decided = enabledIn(join(claude, 'settings.local.json'), id) ?? enabledIn(join(claude, 'settings.json'), id);
       }
       const parent = dirname(dir);
-      if (parent === dir) break;
+      if (dir === stop || parent === dir) break;
       dir = parent;
     }
     const on = decided ?? userOn;
