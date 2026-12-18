@@ -94,7 +94,8 @@ if (check) {
   rmSync(outDir, { recursive: true, force: true });
   if (stale.length > 0) {
     process.stderr.write(`${stale.map((n) => `dist${sep}${n}`).join(', ')} differ from a fresh build of src/. dist/ is rebuilt only for a release: npm version <new>.\n`);
-    process.exit(1);
+    // 3, not 1: scripts/check-release.mjs tells "the files differ" apart from "the build failed".
+    process.exit(3);
   }
   process.stdout.write(`dist/ matches a fresh build (${packages.size} bundled packages)\n`);
 } else {

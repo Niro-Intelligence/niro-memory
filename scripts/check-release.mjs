@@ -98,16 +98,24 @@ export function decide({ releases, releaseIsHead, distAtHead, distAtRelease }) {
   return 'nothing';
 }
 
+/** scripts/build.mjs --check exits with this when dist/ differs from a fresh build. */
+const DIST_DIFFERS = 3;
+
 /**
  * Whether the last release's dist/ is what a fresh build of that release's own source gives,
  * checked in a temporary worktree at the release. Run from every later commit too, so a release
- * that went out wrong stays reported, not only on the push that made it.
+ * that went out wrong stays reported, not only on the push that made it. Returns 'match',
+ * 'differs', or the reason the check itself could not run (no network for npm ci, say), which is
+ * not the release's fault and is reported as such.
  */
 function lastReleaseBuildsAsCommitted(root, sha) {
-  const dir = mkdtempSync(join(tmpdir(), 'niro-memory-release-'));
+  let dir;
+  let added = false;
   const git = (...args) => execFileSync('git', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
-  git('worktree', 'add', '--detach', dir, sha);
   try {
+    dir = mkdtempSync(join(tmpdir(), 'niro-memory-release-'));
+    git('worktree', 'add', '--detach', dir, sha);
+    added = true;
     const lock = (rev) => execFileSync('git', ['show', `${rev}:package-lock.json`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (lock(sha) === lock('HEAD') && existsSync(join(root, 'node_modules'))) {
       symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'), 'junction');
@@ -117,13 +125,31 @@ function lastReleaseBuildsAsCommitted(root, sha) {
         cwd: dir, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32',
       });
     }
-    execFileSync(process.execPath, [join(dir, 'scripts', 'build.mjs'), '--check'], { cwd: dir, stdio: 'inherit' });
-    return true;
-  } catch {
-    return false;
+    try {
+      execFileSync(process.execPath, [join(dir, 'scripts', 'build.mjs'), '--check'], { cwd: dir, stdio: 'inherit' });
+      return 'match';
+    } catch (error) {
+      if (error?.status === DIST_DIFFERS) return 'differs';
+      throw error;
+    }
+  } catch (error) {
+    return `could not rebuild it: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`;
   } finally {
-    git('worktree', 'remove', '--force', dir);
-    rmSync(dir, { recursive: true, force: true });
+    if (dir !== undefined) {
+      try {
+        // The link goes first, so nothing that removes the worktree can follow it into the real
+        // node_modules (a junction on Windows).
+        rmSync(join(dir, 'node_modules'), { force: true });
+      } catch {
+        // a real node_modules from npm ci: removed with the folder below
+      }
+      try {
+        if (added) git('worktree', 'remove', '--force', dir);
+      } catch {
+        // the folder is removed below; git forgets the worktree at its next prune
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 }
 
@@ -166,9 +192,16 @@ function main() {
       break;
     default:
       process.stdout.write(`dist/ is the last release's (${versions.at(-1)}, ${short}); checking that release builds as committed\n`);
-      if (!lastReleaseBuildsAsCommitted(root, state.lastRelease)) {
-        process.stderr.write(`the last release (${versions.at(-1)}, ${short}) has a dist/ that its own source does not build. Make a new release.\n`);
-        process.exit(1);
+      {
+        const result = lastReleaseBuildsAsCommitted(root, state.lastRelease);
+        if (result === 'differs') {
+          process.stderr.write(`the last release (${versions.at(-1)}, ${short}) has a dist/ that its own source does not build. Make a new release.\n`);
+          process.exit(1);
+        }
+        if (result !== 'match') {
+          process.stderr.write(`could not check the last release (${versions.at(-1)}, ${short}); this says nothing about the release itself: ${result}\n`);
+          process.exit(1);
+        }
       }
   }
 }
