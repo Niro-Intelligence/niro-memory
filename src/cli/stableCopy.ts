@@ -11,7 +11,10 @@
  * The copy is replaced when the version differs or a dependency is missing, and replaced whole:
  * the new tree is built beside the old one and swapped in with renames, so a half-copied tree is
  * never live. A running server keeps the files it already opened. If an update fails, a working
- * older copy stays registered rather than the cache path. Size today: about 31 MB, 92 packages.
+ * older copy stays registered rather than the cache path. Size: since the server is bundled into
+ * one file (scripts/build.mjs), the package has no dependencies and the copy is 1.8 MB, where it
+ * was 31 MB and 92 packages. The dependency check in isComplete stays, so a future dependency is
+ * still copied and checked.
  */
 import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';

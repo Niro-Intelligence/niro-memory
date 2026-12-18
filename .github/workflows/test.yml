@@ -53,9 +53,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # dist/ is committed because the plugins install straight from the repository. It must be
+      # exactly what a fresh build of src/ gives, and every manifest must carry package.json's
+      # version.
+      - run: npm run check:dist
       - run: npm run build
-      # Known vulnerabilities in what users install (dev tools excluded) fail the build.
-      - run: npm audit --omit=dev --audit-level=high
+      # Known vulnerabilities fail the build. Every library the server uses is bundled into
+      # dist/cli.js, so they are all development dependencies now and all of them are audited.
+      - run: npm audit --audit-level=high
       # A publish rehearsal that uploads nothing. npm silently drops what it thinks is invalid
       # (a bin path written "./dist/cli.js" was removed, which would have left `npx
       # @niroai/memory` with no command), so any "auto-corrected" warning fails the build.
@@ -81,4 +86,10 @@ jobs:
           node --version
           npx --no-install niro-memory install --list > /dev/null
           printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
-            | timeout 20 npx --no-install niro-memory | grep -q '"serverInfo"'
+              '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | timeout 20 npx --no-install niro-memory > answers.jsonl
+          grep -q '"serverInfo"' answers.jsonl
+          node -e "const a = require('fs').readFileSync('answers.jsonl', 'utf8').trim().split('\\n').map(JSON.parse); const n = a.find((m) => m.id === 2).result.tools.length; if (n !== 7) { console.error('tools: ' + n); process.exit(1); }"
+          # The plugin hooks run with --plugin; a hook must exit 0 and print nothing on bad input.
+          test -z "$(echo 'not json' | npx --no-install niro-memory hook prompt --plugin)"
+          test -z "$(echo '{}' | npx --no-install niro-memory hook edit --plugin)"

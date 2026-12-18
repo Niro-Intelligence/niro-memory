@@ -181,7 +181,38 @@ other project on that machine.
 
 ## Quick start
 
-You need Node 18 or newer and an MCP client.
+You need Node 18 or newer. Pick the way that fits your agent.
+
+### Claude Code: install the plugin
+
+```
+/plugin install niro-memory --marketplace Niro-Intelligence/niro-memory
+```
+
+On a Claude Code older than 2.1.275, add the marketplace first:
+`/plugin marketplace add Niro-Intelligence/niro-memory`, then `/plugin install niro-memory@niro-memory`.
+From a terminal it's `claude plugin marketplace add Niro-Intelligence/niro-memory` and
+`claude plugin install niro-memory@niro-memory`.
+
+The plugin brings the tools and the two hooks that show a note without the agent asking: one runs
+on every prompt and one before an edit. It's four files (one of them is the whole server, bundled
+into a single file), nothing is downloaded when a session starts, and it works offline. To move to a
+new release, run `claude plugin update niro-memory@niro-memory`.
+
+GitHub Copilot CLI and VS Code read the same plugin format. We haven't tried them yet; tell us if
+it works.
+
+### Gemini CLI and Cursor
+
+```bash
+gemini extensions install https://github.com/Niro-Intelligence/niro-memory
+```
+
+Cursor reads the plugin manifest in `.cursor-plugin/`. Both get the tools only, for now: their
+hooks receive different input from Claude Code's, and nobody has written that adapter yet. We
+haven't tested either one ourselves.
+
+### Any client: the install wizard
 
 ```bash
 npx @niroai/memory install
@@ -189,10 +220,11 @@ npx @niroai/memory install
 
 This asks which AI clients should get niro-memory. You can tick more than one. The clients it
 finds on your machine (their settings folder exists, or their command is on your PATH) start out
-ticked. It knows 14 clients; `install --list` prints them. To skip the question, name them:
+ticked. It knows 14 clients, Codex among them; `install --list` prints them. To skip the question,
+name them:
 
 ```bash
-npx @niroai/memory install --client=claude-code,cursor
+npx @niroai/memory install --client=codex,cursor
 ```
 
 For each client you pick, it adds a `niro-memory` entry to that client's MCP settings. Clients
@@ -202,21 +234,34 @@ everything else in the file, saves a copy of the original next to it the first t
 (`<file>.niro-memory.bak`), and leaves a file it can't read alone and tells you what to paste
 instead. Running it again changes nothing.
 
-For Claude Code it also adds two hooks to your user settings: one that runs on every prompt and
-one that runs before an edit. They're what show a note without the agent asking. Other clients
-get the tools only, for now. Inside a git repository, install also adds a git hook that marks
-drifted notes.
+For Claude Code it also adds the two hooks to your user settings, unless the plugin is installed,
+in which case it leaves Claude Code alone. If you used the wizard before installing the plugin,
+the older hooks keep quiet once the plugin is on, so you won't see a note twice; to tidy up, remove
+the wizard's entry with `claude mcp remove niro-memory --scope user`. Other clients get the tools
+only, for now.
 
-When you run it through `npx`, it first copies the package to `~/.niro-memory/app` and points
-everything at that copy. npm cleans its `npx` cache from time to time, and hooks that pointed
-into the cache would stop working without telling you. Don't delete that folder; if you do, run
-install again.
+When you run it through `npx`, it first copies the package (one file and its licence notices) to
+`~/.niro-memory/app` and points everything at that copy. npm cleans its `npx` cache from time to
+time, and hooks that pointed into the cache would stop working without telling you. Don't delete
+that folder; if you do, run install again.
 
-If your repository sets `core.hooksPath` (Husky, for example), install doesn't write a git hook,
-because that folder is often committed or shared. It prints the two lines to add yourself.
+### Drift marking: the git hook
 
-For a client that isn't on the list, pick "Other" and it prints the entry to paste, with the
-paths on your machine filled in. It looks like this:
+Inside a git repository, the wizard also adds a git hook that marks notes whose code has changed
+since. The plugins don't touch your repositories, so with a plugin, run this once in each
+repository where you want it:
+
+```bash
+npx @niroai/memory install-hooks
+```
+
+If your repository sets `core.hooksPath` (Husky, for example), no git hook is written, because
+that folder is often committed or shared. It prints the two lines to add yourself.
+
+### A client that isn't on the list
+
+Pick "Other" in the wizard and it prints the entry to paste, with the paths on your machine filled
+in. It looks like this:
 
 ```json
 {
@@ -468,13 +513,19 @@ probably write a better adapter for it than we would.
 git clone https://github.com/Niro-Intelligence/niro-memory.git
 cd niro-memory
 npm install
-npm run build        # compile to dist/
+npm run build        # type-check, then bundle src/ into dist/cli.js
 npm run typecheck
 npm test             # needs Node 22.6 or newer
 ```
 
 The published package only needs Node 18. The tests run straight from the TypeScript source using
 Node's built-in type stripping, which arrived in Node 22.6.
+
+`dist/` is committed, because the plugins install straight from this repository: it holds the
+bundled server and the Claude Code plugin's manifest and hooks, all written by
+`scripts/build.mjs`. If you change anything under `src/`, run `npm run build` and commit `dist/`
+too; CI fails when `dist/` doesn't match a fresh build. Release versions are set with
+`npm version <new>`, which also updates the plugin manifests.
 
 Some ground rules:
 

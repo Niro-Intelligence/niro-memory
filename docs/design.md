@@ -694,7 +694,8 @@ One more directory lives outside every repository, at `~/.niro-memory`. It holds
 never be committed and what is not about one repository: missteps, the registry of stores this
 machine has written to (12.9), the per-session list of records already shown, the read log, and
 any retrieval index or embedding cache. All of it can be deleted and is rebuilt on demand, except
-the missteps and `app/`: when install runs through `npx`, it copies the package to `app/` and
+the missteps and `app/`: when install runs through `npx`, it copies the package (one bundled file,
+12.6) to `app/` and
 points the hooks and client configs there, so deleting it breaks them until install runs again.
 
 One file per record, named by ULID. Two agents in two worktrees can write at the same second
@@ -947,6 +948,31 @@ agent supply the quote. Either way the field is there, and it means the same thi
 `npx niro-memory install` detects which agents are present and writes the right config for
 each one, plus its rule file, plus any hooks that agent supports. Individual agents can be
 named. This follows the same pattern as the existing `niro mcp install` command.
+
+Since 2026-12-18 there is a second route, the one agents' users already know: plugins. The
+server is bundled into one file, `dist/cli.js`, with its libraries inside, and that one file is
+what every route runs: the npm package, the wizard's copy in `app/`, and the plugins.
+
+- **Claude Code** (and GitHub Copilot CLI and VS Code, which read the same format): the
+  marketplace in `.claude-plugin/marketplace.json` installs `dist/`, which holds the bundled
+  file, the plugin manifest and the two hooks, all written by `scripts/build.mjs`. The plugin is
+  `dist/` and not the repository because Claude Code runs `npm install` on a plugin folder that
+  holds a package.json and a lock file: 97 packages and 70 MB, measured.
+- **Gemini CLI and Cursor**: manifests at the repository root (`gemini-extension.json`,
+  `.cursor-plugin/plugin.json`) start the same file. Tools only: their hooks receive different
+  input, which needs an adapter (12.7).
+- **Codex and the rest**: the wizard. A Codex plugin is not possible yet, because Codex does not
+  expand the plugin folder in its MCP settings (openai/codex issue 19582), and the workaround of
+  starting the server inside the plugin folder breaks the server, which finds the user's project
+  from the folder it starts in.
+
+Nothing is fetched when a session starts. Running through `npx` instead costs about half a
+second per start and hangs for 70 seconds before failing when the registry cannot be reached,
+even for a cached, pinned version (measured 2026-12-17); a hook pays that on every prompt.
+
+When both routes are installed for Claude Code, the plugin wins: the wizard leaves Claude Code
+alone, and a hook the wizard wrote earlier exits without output when the plugin is on
+(`claudePluginEnabled`), so a note is never shown twice.
 
 ### 12.7 Adapters
 
