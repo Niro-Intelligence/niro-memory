@@ -11,13 +11,17 @@
 // repository and run `node <plugin folder>/dist/cli.js`, so nothing is downloaded when a session
 // starts and the hooks pay no npx start-up cost (measured 2026-12-17: about 0.5 s per run through
 // npx, and a 70 s hang then failure with no network). The npm package ships the same file.
-// Both files are committed; `node scripts/build.mjs --check` fails when they differ from a fresh
-// build, so the committed copy cannot drift from src/.
+// dist/ is committed, and it changes only in a release, together with a new version in
+// package.json (`npm version` runs this build). Between releases src/ moves on and dist/ stays at
+// the last release, so everyone on one version runs the same code. `node scripts/build.mjs
+// --check` fails when dist/ differs from a fresh build; scripts/check-release.mjs runs it for
+// every commit range that changes dist/ or the version.
 import { build } from 'esbuild';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pluginHooks, pluginManifest } from './plugin-files.mjs';
 
 const check = process.argv.includes('--check');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -71,32 +75,11 @@ const notices = [
 ].join('\n');
 writeFileSync(join(outDir, 'THIRD-PARTY-NOTICES.txt'), notices);
 
-// The Claude Code plugin. The hooks are the two the wizard writes into settings.json
-// (src/cli/claudeHooks.ts, installClaudeHooks); test/cli/plugin.test.ts keeps them the same.
-// --plugin tells the CLI the hook came from here, so a hook the wizard wrote earlier stays quiet.
-const hook = (verb) => ({ type: 'command', command: `node "\${CLAUDE_PLUGIN_ROOT}/cli.js" hook ${verb} --plugin`, timeout: 5 });
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 mkdirSync(join(outDir, '.claude-plugin'), { recursive: true });
 mkdirSync(join(outDir, 'hooks'), { recursive: true });
-writeFileSync(join(outDir, '.claude-plugin', 'plugin.json'), json({
-  name: 'niro-memory',
-  version,
-  description: pkg.description,
-  author: { name: 'Niro', url: 'https://github.com/Niro-Intelligence' },
-  homepage: 'https://github.com/Niro-Intelligence/niro-memory',
-  repository: 'https://github.com/Niro-Intelligence/niro-memory',
-  license: pkg.license,
-  keywords: pkg.keywords,
-  mcpServers: { 'niro-memory': { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/cli.js'] } },
-  // No "hooks" key: Claude Code loads hooks/hooks.json from the plugin folder by itself, and some
-  // versions refuse a manifest that names that same file again.
-}));
-writeFileSync(join(outDir, 'hooks', 'hooks.json'), json({
-  hooks: {
-    UserPromptSubmit: [{ hooks: [hook('prompt')] }],
-    PreToolUse: [{ matcher: 'Edit|Write|MultiEdit', hooks: [hook('edit')] }],
-  },
-}));
+writeFileSync(join(outDir, '.claude-plugin', 'plugin.json'), json(pluginManifest(pkg)));
+writeFileSync(join(outDir, 'hooks', 'hooks.json'), json(pluginHooks()));
 const FILES = ['cli.js', 'THIRD-PARTY-NOTICES.txt', join('.claude-plugin', 'plugin.json'), join('hooks', 'hooks.json')];
 
 if (check) {
@@ -106,7 +89,7 @@ if (check) {
   });
   rmSync(outDir, { recursive: true, force: true });
   if (stale.length > 0) {
-    process.stderr.write(`${stale.map((n) => `dist${sep}${n}`).join(', ')} differ from a fresh build. Run npm run build and commit dist/.\n`);
+    process.stderr.write(`${stale.map((n) => `dist${sep}${n}`).join(', ')} differ from a fresh build of src/. dist/ is rebuilt only for a release: npm version <new>.\n`);
     process.exit(1);
   }
   process.stdout.write(`dist/ matches a fresh build (${packages.size} bundled packages)\n`);

@@ -967,6 +967,15 @@ what every route runs: the npm package, the wizard's copy in `app/`, and the plu
   starting the server inside the plugin folder breaks the server, which finds the user's project
   from the folder it starts in.
 
+`dist/` is committed, because the plugins install straight from the git repository's default
+branch, and it changes only in a release: in the commit where `npm version` sets a new version and
+rebuilds it. Between releases `src/` moves on and `dist/` stays at the last release, so two people
+on the same version always run the same code, and contributors never commit a 1.8 MB generated
+file. CI enforces it (`scripts/check-release.mjs`): `dist/` may change only together with the
+version, and then it must match a fresh build. The cost is that a fix on main reaches plugin users
+at the next release, not at the merge. Chosen by the maintainer on 2026-12-18 over the
+alternative, a release for every change.
+
 Nothing is fetched when a session starts. Running through `npx` instead costs about half a
 second per start and hangs for 70 seconds before failing when the registry cannot be reached,
 even for a cached, pinned version (measured 2026-12-17); a hook pays that on every prompt.

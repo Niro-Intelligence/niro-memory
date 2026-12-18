@@ -9,14 +9,18 @@
  *   - the wizard leaves Claude Code alone when the plugin is on, and still does the other clients
  *   - a hook the wizard wrote earlier stays quiet once the plugin is on; the plugin's own hook
  *     (with --plugin) still prints the note
- *   - dist/hooks/hooks.json asks for the same events, matcher and timeout as the wizard writes
+ *   - the plugin's hooks (scripts/plugin-files.mjs) ask for the same events, matcher and timeout as
+ *     the wizard writes
  *   - every manifest starts dist/cli.js, the file package.json publishes, and carries
  *     package.json's version; the Claude Code marketplace installs only dist/
+ *   - the release rule (scripts/check-release.mjs): dist/ may change only with a new version, read
+ *     from a real git history
  * Known gaps:
  *   - no live Claude Code, Gemini CLI or Cursor session is started here; the Claude Code plugin
  *     was installed by hand into a scratch home (see the commit message)
- *   - the bundled dist/cli.js itself is exercised by CI (scripts/build.mjs --check and the Node 18
- *     package job), not by this file, which runs from src/
+ *   - the bundled dist/cli.js itself is exercised by CI (the Node 18 package job builds and starts
+ *     it), not by this file, which runs from src/; scripts/build.mjs --check is run by CI at a
+ *     release, not here
  * Added: 2026-12-18
  */
 import { test, beforeEach, afterEach } from 'node:test';
@@ -28,6 +32,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { claudePlugin, installClaudeHooks, HOOK_TIMEOUT_SECONDS } from '../../src/cli/claudeHooks.ts';
 import { installClients } from '../../src/cli/install.ts';
+// @ts-expect-error: plain JavaScript build scripts, without type declarations
+import { pluginHooks, pluginManifest } from '../../scripts/plugin-files.mjs';
+// @ts-expect-error: as above
+import { changesSince, decide } from '../../scripts/check-release.mjs';
 import type { Environment } from '../../src/cli/clients.ts';
 import { FileStore } from '../../src/store/fileStore.ts';
 import { emptySignals, type MemoryRecord } from '../../src/record/types.ts';
@@ -187,13 +195,14 @@ test('cliHook_pluginOn_theWizardsHookIsQuietAndThePluginsHookPrints', async () =
 });
 
 // Workflow: the plugin and the wizard must hook the same moments. If one is changed and not the
-// other, plugin users and wizard users would silently get different behaviour.
+// other, plugin users and wizard users would silently get different behaviour. Read from the
+// definition the build writes, not from dist/, which changes only at a release.
 test('hooksJson_sameEventsMatcherAndTimeoutAsTheWizard_runningTheBundledFile', () => {
   const settings = join(home, 'settings.json');
   installClaudeHooks(settings, '/opt/m/dist/cli.js', 'linux');
   type Groups = Record<string, Array<{ matcher?: string; hooks: Array<{ type: string; command: string; timeout?: number }> }>>;
   const wizard = (readJson(settings)['hooks'] ?? {}) as Groups;
-  const plugin = (readJson(join(ROOT, 'dist', 'hooks', 'hooks.json'))['hooks'] ?? {}) as Groups;
+  const plugin = (pluginHooks()['hooks'] ?? {}) as Groups;
   assert.deepEqual(Object.keys(plugin).sort(), Object.keys(wizard).sort());
   for (const [event, groups] of Object.entries(plugin)) {
     assert.equal(groups.length, 1, event);
@@ -211,8 +220,13 @@ test('manifests_allStartDistCliJsAndCarryPackageJsonsVersion', () => {
   const pkg = readJson(join(ROOT, 'package.json'));
   assert.ok((pkg['files'] as string[]).includes('dist/cli.js'));
   assert.equal((pkg['bin'] as Record<string, string>)['niro-memory'], 'dist/cli.js');
+  // The Claude Code plugin is dist/ itself; scripts/build.mjs writes its manifest from this.
+  const built = pluginManifest(pkg) as Record<string, unknown>;
+  assert.equal(built['description'], pkg['description']);
+  assert.deepEqual(built['mcpServers'], { 'niro-memory': { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/cli.js'] } });
+  assert.equal('hooks' in built, false, 'Claude Code finds hooks/hooks.json by itself');
   const manifests: Array<[string, string]> = [
-    // The Claude Code plugin is dist/ itself (scripts/build.mjs writes this manifest).
+    // The committed copy: it and package.json change version together, in a release.
     ['dist/.claude-plugin/plugin.json', '${CLAUDE_PLUGIN_ROOT}/cli.js'],
     ['gemini-extension.json', '${extensionPath}${/}dist${/}cli.js'],
     ['.cursor-plugin/plugin.json', '${CURSOR_PLUGIN_ROOT}/dist/cli.js'],
@@ -244,4 +258,45 @@ test('cliInstall_pluginOnForTheUser_claudeCodeLeftAloneThroughTheRealCommand', (
   const out = install([`--settings=${join(other, 'settings.json')}`]);
   assert.doesNotMatch(out, /left alone/, 'a settings folder without the plugin');
   assert.ok(readJson(join(other, 'settings.json'))['hooks'], 'the wizard wrote its hooks there');
+});
+
+// Workflow: a contributor rebuilds dist/ and commits it with an ordinary change, and a release
+// later rebuilds it with a new version. Only the release may change dist/, because plugin users
+// install dist/ straight from the default branch: otherwise two people on one version could run
+// different code. Read from a real git history, the way CI reads it.
+test('releaseRule_distChangesOnlyTogetherWithANewVersion', () => {
+  const repo = join(home, 'rel');
+  mkdirSync(join(repo, 'dist'), { recursive: true });
+  const git = (...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' }).trim();
+  const commit = (version: string, bundle: string | undefined, message: string): string => {
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ version }));
+    if (bundle !== undefined) writeFileSync(join(repo, 'dist', 'cli.js'), bundle);
+    writeFileSync(join(repo, 'src.txt'), message);
+    git('add', '-A');
+    git('commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  const noBundle = commit('0.1.0', undefined, 'before any bundle');
+  const first = commit('0.1.0', 'bundle 1', 'first bundle');
+  assert.equal(decide(changesSince(repo, noBundle)), 'compare', 'the first bundle needs no version change, only a matching build');
+  const ordinary = commit('0.1.0', undefined, 'source change only');
+  assert.equal(decide(changesSince(repo, first)), 'nothing', 'source moves on, dist/ stays');
+  commit('0.1.0', 'bundle 2', 'rebuilt dist/ by hand');
+  const changes = changesSince(repo, ordinary);
+  assert.deepEqual(changes.distFiles, ['dist/cli.js']);
+  assert.equal(decide(changes), 'fail', 'dist/ changed without a new version');
+  git('reset', '-q', '--hard', ordinary);
+  const release = commit('0.2.0', 'bundle 2', 'release 0.2.0');
+  assert.equal(decide(changesSince(repo, ordinary)), 'compare', 'a release');
+  commit('0.3.0', undefined, 'version only');
+  const versionOnly = changesSince(repo, release);
+  assert.deepEqual(versionOnly.distFiles, [], 'dist/ untouched since the release');
+  assert.equal(decide(versionOnly), 'compare', 'a new version must still match a fresh build');
+  // A base on another branch is measured from where the two meet, as for a pull request.
+  git('checkout', '-q', '-b', 'side', ordinary);
+  const side = commit('0.1.0', undefined, 'unrelated work on main');
+  git('checkout', '-q', '-');
+  assert.equal(changesSince(repo, side).from, ordinary);
 });

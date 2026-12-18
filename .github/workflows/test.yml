@@ -30,6 +30,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, so the release check can find the commit it measures from.
+          fetch-depth: 0
       # The tests run straight from TypeScript, which needs Node 22.6 or newer.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -38,10 +40,22 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
-      # The committed bundle must come out the same on every system, or a contributor on
-      # Windows or macOS could not rebuild it to match.
+      # Run on every system, so a release made on any of them is compared with a fresh build here.
+      # dist/ changes only in a release (scripts/check-release.mjs). Measured against the pull
+      # request's base, the commit main was at before this push, or where this branch left main.
+      - name: dist/ changes only in a release
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"
+          elif [ "$REF" = refs/heads/main ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then base="$BEFORE"
+          else base=$(git merge-base origin/main HEAD); fi
+          node scripts/check-release.mjs "$base"
       - run: npm run build
-      - run: git diff --exit-code -- dist
 
   package:
     name: package on Node 18, and dependency audit
@@ -51,15 +65,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, so the release check can find the commit it measures from.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      # dist/ is committed because the plugins install straight from the repository. It must be
-      # exactly what a fresh build of src/ gives, and every manifest must carry package.json's
-      # version.
-      - run: npm run check:dist
+      # The package below is built from src/ as it is now, so every commit is tried on Node 18,
+      # not only the releases.
       - run: npm run build
       # Known vulnerabilities fail the build. Every library the server uses is bundled into
       # dist/cli.js, so they are all development dependencies now and all of them are audited.

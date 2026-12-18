@@ -12,8 +12,9 @@ project having to keep several builds in step.
 One file, `dist/cli.js`, built by `scripts/build.mjs` from `src/` with the libraries bundled in
 (9 packages end up inside it; 1.8 MB). The npm package, the wizard's copy in
 `~/.niro-memory/app` and every plugin start that same file with `node`. `dist/` is committed,
-because the plugins install from the git repository, and CI fails when it differs from a fresh
-build.
+because the plugins install from the git repository. It changes only in a release, and CI fails
+a commit range that changes it without a new version, or changes the version without `dist/`
+matching a fresh build (`scripts/check-release.mjs`).
 
 ## UC-P1. A Claude Code user installs the plugin
 
@@ -69,5 +70,7 @@ not expanded in MCP settings).
   (all 282 earlier tests still pass).
 - `npx @niroai/memory install` still works on Node 18 (CI package job), now downloading one
   package instead of 92.
+- Between releases, plugin users keep the last release's `dist/`: an ordinary merge to main
+  leaves `dist/` as it was (test `releaseRule_distChangesOnlyTogetherWithANewVersion`).
 - Drift marking still needs the git hook; plugin users add it with
   `npx @niroai/memory install-hooks`, because a plugin does not write into repositories.

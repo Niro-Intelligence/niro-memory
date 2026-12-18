@@ -21,7 +21,7 @@ build step.
 
 ```bash
 npm install
-npm run build          # tsc type-check, then bundle into dist/cli.js (committed; see README)
+npm run build          # tsc type-check, then bundle into dist/cli.js (committed only in a release; see README)
 npm run typecheck      # tsc --noEmit
 npm test               # node --test, the built-in runner
 node --test test/record/validator.test.ts   # one file
