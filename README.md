@@ -524,8 +524,8 @@ Node's built-in type stripping, which arrived in Node 22.6.
 `dist/` is committed, because the plugins install straight from this repository: it holds the
 bundled server and the Claude Code plugin's manifest and hooks, all written by
 `scripts/build.mjs`. It only changes in a release, so please leave it out of your pull request.
-`npm run build` rewrites it locally, and `git checkout -- dist` puts it back; CI fails a change
-that touches `dist/` without a new version. That way everyone on one version runs the same code.
+`npm run build` rewrites it locally, and `git checkout -- dist` puts it back; CI fails a commit
+whose `dist/` differs from the last release's. That way everyone on one version runs the same code.
 
 A release is `npm version <new>`: it sets the version in package.json and the plugin manifests,
 rebuilds `dist/` and commits the lot, and CI checks that `dist/` matches a fresh build.

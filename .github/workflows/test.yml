@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancelled on main, so every commit there, a release above all, gets a finished run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -30,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history, so the release check can find the commit it measures from.
+          # The whole history, so the release check can find the last release.
           fetch-depth: 0
       # The tests run straight from TypeScript, which needs Node 22.6 or newer.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -41,20 +42,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       # Run on every system, so a release made on any of them is compared with a fresh build here.
-      # dist/ changes only in a release (scripts/check-release.mjs). Measured against the pull
-      # request's base, the commit main was at before this push, or where this branch left main.
-      - name: dist/ changes only in a release
-        shell: bash
-        env:
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"
-          elif [ "$REF" = refs/heads/main ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then base="$BEFORE"
-          else base=$(git merge-base origin/main HEAD); fi
-          node scripts/check-release.mjs "$base"
+      # dist/ changes only in a release (scripts/check-release.mjs): every commit is compared with
+      # the last release in its own history, so a broken commit stays red on every later push.
+      - run: node scripts/check-release.mjs
       - run: npm run build
 
   package:
@@ -65,7 +55,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history, so the release check can find the commit it measures from.
+          # The whole history, so the release check can find the last release.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

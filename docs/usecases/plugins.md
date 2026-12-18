@@ -12,9 +12,9 @@ project having to keep several builds in step.
 One file, `dist/cli.js`, built by `scripts/build.mjs` from `src/` with the libraries bundled in
 (9 packages end up inside it; 1.8 MB). The npm package, the wizard's copy in
 `~/.niro-memory/app` and every plugin start that same file with `node`. `dist/` is committed,
-because the plugins install from the git repository. It changes only in a release, and CI fails
-a commit range that changes it without a new version, or changes the version without `dist/`
-matching a fresh build (`scripts/check-release.mjs`).
+because the plugins install from the git repository. It changes only in a release. CI fails a
+commit whose `dist/` differs from the last release's, a release that does not raise the version,
+and a release whose `dist/` does not match a fresh build (`scripts/check-release.mjs`).
 
 ## UC-P1. A Claude Code user installs the plugin
 

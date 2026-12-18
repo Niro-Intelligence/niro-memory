@@ -969,10 +969,14 @@ what every route runs: the npm package, the wizard's copy in `app/`, and the plu
 
 `dist/` is committed, because the plugins install straight from the git repository's default
 branch, and it changes only in a release: in the commit where `npm version` sets a new version and
-rebuilds it. Between releases `src/` moves on and `dist/` stays at the last release, so two people
-on the same version always run the same code, and contributors never commit a 1.8 MB generated
-file. CI enforces it (`scripts/check-release.mjs`): `dist/` may change only together with the
-version, and then it must match a fresh build. The cost is that a fix on main reaches plugin users
+rebuilds it. Between releases `src/` moves on and `dist/` stays at the last release, so people on
+the same version run the same code, and contributors never commit a 1.8 MB generated file. CI
+checks every commit (`scripts/check-release.mjs`): it finds the last release in the commit's
+history, fails when `dist/` differs from that release's, fails when a release does not raise the
+version, and at a release compares `dist/` with a fresh build. Main is not a protected branch, so
+the check reports a broken commit, on that commit and on every later one; it cannot stop the
+push. Until the first release that includes a bundle, `dist/` follows `src/` and must match a
+fresh build at every commit. The cost is that a fix on main reaches plugin users
 at the next release, not at the merge. Chosen by the maintainer on 2026-12-18 over the
 alternative, a release for every change.
 

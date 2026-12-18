@@ -14,8 +14,8 @@
 // dist/ is committed, and it changes only in a release, together with a new version in
 // package.json (`npm version` runs this build). Between releases src/ moves on and dist/ stays at
 // the last release, so everyone on one version runs the same code. `node scripts/build.mjs
-// --check` fails when dist/ differs from a fresh build; scripts/check-release.mjs runs it for
-// every commit range that changes dist/ or the version.
+// --check` fails when dist/ differs from a fresh build; scripts/check-release.mjs runs it at a
+// release, and before the first release that has a bundle.
 import { build } from 'esbuild';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';

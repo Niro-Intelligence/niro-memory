@@ -13,8 +13,8 @@
  *     the wizard writes
  *   - every manifest starts dist/cli.js, the file package.json publishes, and carries
  *     package.json's version; the Claude Code marketplace installs only dist/
- *   - the release rule (scripts/check-release.mjs): dist/ may change only with a new version, read
- *     from a real git history
+ *   - the release rule (scripts/check-release.mjs), read from a real git history: dist/ stays as
+ *     the last release left it, a release raises the version, and a broken commit stays reported
  * Known gaps:
  *   - no live Claude Code, Gemini CLI or Cursor session is started here; the Claude Code plugin
  *     was installed by hand into a scratch home (see the commit message)
@@ -35,7 +35,7 @@ import { installClients } from '../../src/cli/install.ts';
 // @ts-expect-error: plain JavaScript build scripts, without type declarations
 import { pluginHooks, pluginManifest } from '../../scripts/plugin-files.mjs';
 // @ts-expect-error: as above
-import { changesSince, decide } from '../../scripts/check-release.mjs';
+import { compareVersions, decide, releaseState } from '../../scripts/check-release.mjs';
 import type { Environment } from '../../src/cli/clients.ts';
 import { FileStore } from '../../src/store/fileStore.ts';
 import { emptySignals, type MemoryRecord } from '../../src/record/types.ts';
@@ -263,7 +263,9 @@ test('cliInstall_pluginOnForTheUser_claudeCodeLeftAloneThroughTheRealCommand', (
 // Workflow: a contributor rebuilds dist/ and commits it with an ordinary change, and a release
 // later rebuilds it with a new version. Only the release may change dist/, because plugin users
 // install dist/ straight from the default branch: otherwise two people on one version could run
-// different code. Read from a real git history, the way CI reads it.
+// different code. Read from a real git history, the way CI reads it. Found in review: a check
+// measured only from the previous push forgot a broken commit at the next push, and let a
+// version go down; so every commit is compared with the last release in its own history.
 test('releaseRule_distChangesOnlyTogetherWithANewVersion', () => {
   const repo = join(home, 'rel');
   mkdirSync(join(repo, 'dist'), { recursive: true });
@@ -277,26 +279,57 @@ test('releaseRule_distChangesOnlyTogetherWithANewVersion', () => {
     git('commit', '-q', '-m', message);
     return git('rev-parse', 'HEAD');
   };
+  const rule = (): string => decide(releaseState(repo));
   git('init', '-q');
-  const noBundle = commit('0.1.0', undefined, 'before any bundle');
-  const first = commit('0.1.0', 'bundle 1', 'first bundle');
-  assert.equal(decide(changesSince(repo, noBundle)), 'compare', 'the first bundle needs no version change, only a matching build');
-  const ordinary = commit('0.1.0', undefined, 'source change only');
-  assert.equal(decide(changesSince(repo, first)), 'nothing', 'source moves on, dist/ stays');
-  commit('0.1.0', 'bundle 2', 'rebuilt dist/ by hand');
-  const changes = changesSince(repo, ordinary);
-  assert.deepEqual(changes.distFiles, ['dist/cli.js']);
-  assert.equal(decide(changes), 'fail', 'dist/ changed without a new version');
-  git('reset', '-q', '--hard', ordinary);
+  commit('0.1.0', undefined, 'before any bundle');
+  assert.equal(rule(), 'compare', 'no bundle yet: dist/ must match a fresh build');
+  commit('0.1.0', 'bundle 1', 'first bundle, no release yet');
+  assert.equal(rule(), 'compare', 'until the first release with a bundle, dist/ follows src/');
   const release = commit('0.2.0', 'bundle 2', 'release 0.2.0');
-  assert.equal(decide(changesSince(repo, ordinary)), 'compare', 'a release');
-  commit('0.3.0', undefined, 'version only');
-  const versionOnly = changesSince(repo, release);
-  assert.deepEqual(versionOnly.distFiles, [], 'dist/ untouched since the release');
-  assert.equal(decide(versionOnly), 'compare', 'a new version must still match a fresh build');
-  // A base on another branch is measured from where the two meet, as for a pull request.
-  git('checkout', '-q', '-b', 'side', ordinary);
-  const side = commit('0.1.0', undefined, 'unrelated work on main');
+  assert.equal(rule(), 'compare', 'a release: dist/ must match a fresh build');
+  assert.equal(releaseState(repo).lastRelease, release);
+  commit('0.2.0', undefined, 'source change only');
+  assert.equal(rule(), 'nothing', 'source moves on, dist/ stays');
+  commit('0.2.0', 'bundle 3', 'rebuilt dist/ by hand');
+  assert.equal(rule(), 'dist', 'dist/ changed without a new version');
+  commit('0.2.0', undefined, 'the next push changes only source');
+  assert.equal(rule(), 'dist', 'a later commit still reports the broken dist/');
+  git('checkout', release, '--', 'dist');
+  git('commit', '-q', '-m', 'put dist/ back');
+  assert.equal(rule(), 'nothing', 'putting dist/ back clears it');
+
+  // A merge from a side branch that changed dist/ counts on main's own line.
+  git('checkout', '-q', '-b', 'side');
+  commit('0.2.0', 'bundle 4', 'side branch rebuilt dist/');
   git('checkout', '-q', '-');
-  assert.equal(changesSince(repo, side).from, ordinary);
+  git('merge', '-q', '--no-ff', '-m', 'merge side', 'side');
+  assert.equal(rule(), 'dist', 'merged in from a side branch');
+  git('reset', '-q', '--hard', 'HEAD~1');
+  // A release prepared on a branch and merged: on main the merge commit is the release, and it
+  // is the one compared with a fresh build (read along main's own line, first parents only).
+  git('checkout', '-q', '-b', 'side2');
+  commit('0.2.5', 'bundle 4b', 'release 0.2.5 prepared on a branch');
+  git('checkout', '-q', '-');
+  git('merge', '-q', '--no-ff', '-m', 'merge release 0.2.5', 'side2');
+  assert.equal(releaseState(repo).lastRelease, git('rev-parse', 'HEAD'), 'the merge is the release on main');
+  assert.equal(rule(), 'compare', 'the merged release is compared with a fresh build');
+  git('reset', '-q', '--hard', 'HEAD~1');
+
+  commit('0.1.5', 'bundle 5', 'version goes down');
+  assert.equal(rule(), 'version', 'a lower version');
+  commit('0.3.0', 'bundle 6', 'and up again');
+  assert.equal(rule(), 'version', 'a later commit still reports the version that went down');
+  // A version used by two releases in a row (package.json removed in between, then put back).
+  const at = (version: string) => ({ sha: version, version });
+  assert.equal(decide({ releases: [at('0.2.0'), at('0.2.0')], releaseIsHead: true, distAtHead: 'a', distAtRelease: 'a' }), 'version');
+});
+
+// Workflow: a release must raise the version, pre-releases included, or two bundles share one.
+test('compareVersions_ordersReleasesAndPreReleases', () => {
+  assert.equal(compareVersions('0.2.0', '0.10.0'), -1, 'numbers, not text');
+  assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0'), -1, 'a pre-release comes before its release');
+  assert.equal(compareVersions('1.0.0', '1.0.0-rc.1'), 1);
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-rc.2'), -1);
+  assert.equal(compareVersions('2.0.0', '1.9.9'), 1);
 });
