@@ -14,13 +14,15 @@
  *   - every manifest starts dist/cli.js, the file package.json publishes, and carries
  *     package.json's version; the Claude Code marketplace installs only dist/
  *   - the release rule (scripts/check-release.mjs), read from a real git history: dist/ stays as
- *     the last release left it, a release raises the version, and a broken commit stays reported
+ *     the last release left it, the last release is higher than every earlier one, a broken commit
+ *     stays reported, and a shallow clone is refused
  * Known gaps:
  *   - no live Claude Code, Gemini CLI or Cursor session is started here; the Claude Code plugin
  *     was installed by hand into a scratch home (see the commit message)
  *   - the bundled dist/cli.js itself is exercised by CI (the Node 18 package job builds and starts
  *     it), not by this file, which runs from src/; scripts/build.mjs --check is run by CI at a
- *     release, not here
+ *     release, not here; rebuilding the last release in a temporary worktree (check-release.mjs,
+ *     lastReleaseBuildsAsCommitted) needs the real build and is tried by hand in a scratch clone
  * Added: 2026-12-18
  */
 import { test, beforeEach, afterEach } from 'node:test';
@@ -315,10 +317,17 @@ test('releaseRule_distChangesOnlyTogetherWithANewVersion', () => {
   assert.equal(rule(), 'compare', 'the merged release is compared with a fresh build');
   git('reset', '-q', '--hard', 'HEAD~1');
 
-  commit('0.1.5', 'bundle 5', 'version goes down');
+  commit('0.1.5', 'bundle 5', 'version goes down (a revert of a release looks like this)');
   assert.equal(rule(), 'version', 'a lower version');
-  commit('0.3.0', 'bundle 6', 'and up again');
+  commit('0.1.5', undefined, 'source change only');
   assert.equal(rule(), 'version', 'a later commit still reports the version that went down');
+  commit('0.3.0', 'bundle 6', 'a new, higher release');
+  assert.equal(rule(), 'compare', 'a higher release clears it, so main is not red for good');
+
+  // A shallow clone sees its oldest commit as the first of all, which would count as a release.
+  const shallow = join(home, 'shallow');
+  execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repo}`, shallow]);
+  assert.throws(() => releaseState(shallow), /shallow/);
   // A version used by two releases in a row (package.json removed in between, then put back).
   const at = (version: string) => ({ sha: version, version });
   assert.equal(decide({ releases: [at('0.2.0'), at('0.2.0')], releaseIsHead: true, distAtHead: 'a', distAtRelease: 'a' }), 'version');
@@ -332,4 +341,12 @@ test('compareVersions_ordersReleasesAndPreReleases', () => {
   assert.equal(compareVersions('1.0.0', '1.0.0-rc.1'), 1);
   assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-rc.2'), -1);
   assert.equal(compareVersions('2.0.0', '1.9.9'), 1);
+  // Found in review: pre-release parts compare one by one, numbers as numbers, and a dash inside
+  // a pre-release is part of it.
+  assert.equal(compareVersions('1.0.0-beta.2', '1.0.0-beta.10'), -1);
+  assert.equal(compareVersions('1.0.0-rc-1', '1.0.0-rc-2'), -1);
+  assert.equal(compareVersions('1.0.0-alpha', '1.0.0-alpha.1'), -1, 'fewer parts come first');
+  assert.equal(compareVersions('1.0.0-1', '1.0.0-alpha'), -1, 'numbers come before words');
+  assert.equal(compareVersions('1.0.0-1', '1.0.0--x'), -1, 'even a word that sorts first as text');
+  assert.equal(compareVersions('1.0.0+build.5', '1.0.0'), 0, 'build metadata is ignored');
 });

@@ -971,11 +971,13 @@ what every route runs: the npm package, the wizard's copy in `app/`, and the plu
 branch, and it changes only in a release: in the commit where `npm version` sets a new version and
 rebuilds it. Between releases `src/` moves on and `dist/` stays at the last release, so people on
 the same version run the same code, and contributors never commit a 1.8 MB generated file. CI
-checks every commit (`scripts/check-release.mjs`): it finds the last release in the commit's
-history, fails when `dist/` differs from that release's, fails when a release does not raise the
-version, and at a release compares `dist/` with a fresh build. Main is not a protected branch, so
-the check reports a broken commit, on that commit and on every later one; it cannot stop the
-push. Until the first release that includes a bundle, `dist/` follows `src/` and must match a
+checks every commit (`scripts/check-release.mjs`): it finds the last release along main's own
+line of commits, fails when `dist/` differs from that release's, fails when that release is not
+higher than every earlier one (until a higher release follows), and checks that the release's
+`dist/` is what its own source builds (at the release itself, and from every later commit in a
+temporary worktree). Main is not a protected branch, so the check reports a broken commit, on
+that commit and on every later one; it cannot stop the push. It cannot see history a force push
+removed, and it refuses a shallow clone, where the oldest commit would look like a release. Until the first release that includes a bundle, `dist/` follows `src/` and must match a
 fresh build at every commit. The cost is that a fix on main reaches plugin users
 at the next release, not at the merge. Chosen by the maintainer on 2026-12-18 over the
 alternative, a release for every change.
