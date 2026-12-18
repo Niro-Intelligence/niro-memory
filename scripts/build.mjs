@@ -44,6 +44,10 @@ const result = await build({
   banner: { js: "import { createRequire as __niroCreateRequire } from 'node:module';\nconst require = __niroCreateRequire(import.meta.url);" },
   define: { __NIRO_MEMORY_VERSION__: JSON.stringify(version) },
   legalComments: 'none',
+  // The bundle names each library's path in a comment. scripts/check-release.mjs rebuilds a
+  // release in a temporary worktree whose node_modules links to this one; following the link
+  // would write that folder's real path into the comments, and the rebuild would never match.
+  preserveSymlinks: true,
   metafile: true,
   logLevel: 'warning',
 });

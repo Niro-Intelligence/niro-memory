@@ -129,8 +129,21 @@ function lastReleaseBuildsAsCommitted(root, sha) {
 
 function main() {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const state = releaseState(root);
-  const node = (script) => execFileSync(process.execPath, [join(root, 'scripts', script), '--check'], { cwd: root, stdio: 'inherit' });
+  let state;
+  try {
+    state = releaseState(root);
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(1);
+  }
+  // Each check prints its own reason; a failure ends here with exit 1, not a stack trace.
+  const node = (script) => {
+    try {
+      execFileSync(process.execPath, [join(root, 'scripts', script), '--check'], { cwd: root, stdio: 'inherit' });
+    } catch {
+      process.exit(1);
+    }
+  };
   // The manifests outside dist/ carry package.json's version and description at every commit.
   node('sync-version.mjs');
   const short = (state.lastRelease ?? '').slice(0, 7);
