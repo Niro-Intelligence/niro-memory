@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/cli.js\" hook prompt --plugin",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli.js\" hook prompt --plugin",
             "timeout": 5
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/cli.js\" hook edit --plugin",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli.js\" hook edit --plugin",
             "timeout": 5
           }
         ]

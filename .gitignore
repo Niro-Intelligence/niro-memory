@@ -22,6 +22,8 @@ node_modules/
 dist/*
 !dist/cli.js
 !dist/THIRD-PARTY-NOTICES.txt
+!dist/.claude-plugin/
+!dist/hooks/
 build/
 coverage/
 *.tsbuildinfo

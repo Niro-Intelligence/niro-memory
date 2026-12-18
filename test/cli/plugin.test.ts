@@ -8,9 +8,9 @@
  *   - the wizard leaves Claude Code alone when the plugin is on, and still does the other clients
  *   - a hook the wizard wrote earlier stays quiet once the plugin is on; the plugin's own hook
  *     (with --plugin) still prints the note
- *   - hooks/hooks.json asks for the same events, matcher and timeout as the wizard writes
+ *   - dist/hooks/hooks.json asks for the same events, matcher and timeout as the wizard writes
  *   - every manifest starts dist/cli.js, the file package.json publishes, and carries
- *     package.json's version
+ *     package.json's version; the Claude Code marketplace installs only dist/
  * Known gaps:
  *   - no live Claude Code, Gemini CLI or Cursor session is started here; the Claude Code plugin
  *     was installed by hand into a scratch home (see the commit message)
@@ -139,7 +139,7 @@ test('hooksJson_sameEventsMatcherAndTimeoutAsTheWizard_runningTheBundledFile', (
   installClaudeHooks(settings, '/opt/m/dist/cli.js', 'linux');
   type Groups = Record<string, Array<{ matcher?: string; hooks: Array<{ type: string; command: string; timeout?: number }> }>>;
   const wizard = (readJson(settings)['hooks'] ?? {}) as Groups;
-  const plugin = (readJson(join(ROOT, 'hooks', 'hooks.json'))['hooks'] ?? {}) as Groups;
+  const plugin = (readJson(join(ROOT, 'dist', 'hooks', 'hooks.json'))['hooks'] ?? {}) as Groups;
   assert.deepEqual(Object.keys(plugin).sort(), Object.keys(wizard).sort());
   for (const [event, groups] of Object.entries(plugin)) {
     assert.equal(groups.length, 1, event);
@@ -147,7 +147,7 @@ test('hooksJson_sameEventsMatcherAndTimeoutAsTheWizard_runningTheBundledFile', (
     const hook = groups[0]?.hooks[0];
     assert.equal(hook?.timeout, HOOK_TIMEOUT_SECONDS, `${event} timeout`);
     const verb = event === 'UserPromptSubmit' ? 'prompt' : 'edit';
-    assert.equal(hook?.command, `node "\${CLAUDE_PLUGIN_ROOT}/dist/cli.js" hook ${verb} --plugin`);
+    assert.equal(hook?.command, `node "\${CLAUDE_PLUGIN_ROOT}/cli.js" hook ${verb} --plugin`);
   }
 });
 
@@ -158,7 +158,8 @@ test('manifests_allStartDistCliJsAndCarryPackageJsonsVersion', () => {
   assert.ok((pkg['files'] as string[]).includes('dist/cli.js'));
   assert.equal((pkg['bin'] as Record<string, string>)['niro-memory'], 'dist/cli.js');
   const manifests: Array<[string, string]> = [
-    ['.claude-plugin/plugin.json', '${CLAUDE_PLUGIN_ROOT}/dist/cli.js'],
+    // The Claude Code plugin is dist/ itself (scripts/build.mjs writes this manifest).
+    ['dist/.claude-plugin/plugin.json', '${CLAUDE_PLUGIN_ROOT}/cli.js'],
     ['gemini-extension.json', '${extensionPath}${/}dist${/}cli.js'],
     ['.cursor-plugin/plugin.json', '${CURSOR_PLUGIN_ROOT}/dist/cli.js'],
   ];
@@ -169,5 +170,5 @@ test('manifests_allStartDistCliJsAndCarryPackageJsonsVersion', () => {
     assert.deepEqual(server, { command: 'node', args: [path] }, file);
   }
   const market = readJson(join(ROOT, '.claude-plugin', 'marketplace.json'));
-  assert.deepEqual((market['plugins'] as Array<{ name: string; source: string }>).map((p) => [p.name, p.source]), [['niro-memory', './']]);
+  assert.deepEqual((market['plugins'] as Array<{ name: string; source: string }>).map((p) => [p.name, p.source]), [['niro-memory', './dist']]);
 });

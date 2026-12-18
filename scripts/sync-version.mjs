@@ -1,6 +1,5 @@
-// The version is written once, in package.json. This copies it into every plugin manifest, which
-// each client reads on its own: Claude Code (and Copilot CLI and VS Code, which read the same
-// file), Gemini CLI and Cursor. `npm version <new>` runs it (the "version" script in package.json).
+// The version is written once, in package.json. This copies it into the Gemini CLI and Cursor
+// manifests. `npm version <new>` runs it (the "version" script in package.json).
 // With --check it changes nothing and fails when any manifest disagrees, which CI runs.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const check = process.argv.includes('--check');
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-const manifests = ['.claude-plugin/plugin.json', 'gemini-extension.json', '.cursor-plugin/plugin.json'];
+// The Claude Code plugin's manifest is written by scripts/build.mjs into dist/, with the version.
+const manifests = ['gemini-extension.json', '.cursor-plugin/plugin.json'];
 
 const wrong = [];
 for (const file of manifests) {

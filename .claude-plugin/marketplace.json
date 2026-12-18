@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "niro-memory",
-      "source": "./",
+      "source": "./dist",
       "description": "Decision memory for coding agents: records why code is the way it is, keeps each reason attached to the code it explains, and hands it back before that code is changed.",
       "category": "development",
       "homepage": "https://github.com/Niro-Intelligence/niro-memory",

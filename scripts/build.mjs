@@ -1,6 +1,12 @@
 // Builds the one file every install route runs: dist/cli.js, with the three libraries the server
 // needs bundled inside it, plus dist/THIRD-PARTY-NOTICES.txt with those libraries' licences.
 //
+// dist/ is also the Claude Code plugin (.claude-plugin/marketplace.json points at it), so this
+// writes the plugin's manifest and hooks file there too. A plugin folder holding a package.json
+// and a lock file gets `npm install` run on it by Claude Code: with the whole repository as the
+// plugin that was 97 packages and 70 MB, compilers included (measured 2026-12-18). dist/ holds
+// four files.
+//
 // Why one file: the Claude Code, Gemini CLI and Cursor plugins install straight from this git
 // repository and run `node <plugin folder>/dist/cli.js`, so nothing is downloaded when a session
 // starts and the hooks pay no npx start-up cost (measured 2026-12-17: about 0.5 s per run through
@@ -15,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 
 const check = process.argv.includes('--check');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const version = pkg.version;
 const outDir = check ? mkdtempSync(join(tmpdir(), 'niro-memory-build-')) : join(root, 'dist');
 if (!check) rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
@@ -64,14 +71,41 @@ const notices = [
 ].join('\n');
 writeFileSync(join(outDir, 'THIRD-PARTY-NOTICES.txt'), notices);
 
+// The Claude Code plugin. The hooks are the two the wizard writes into settings.json
+// (src/cli/claudeHooks.ts, installClaudeHooks); test/cli/plugin.test.ts keeps them the same.
+// --plugin tells the CLI the hook came from here, so a hook the wizard wrote earlier stays quiet.
+const hook = (verb) => ({ type: 'command', command: `node "\${CLAUDE_PLUGIN_ROOT}/cli.js" hook ${verb} --plugin`, timeout: 5 });
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+mkdirSync(join(outDir, '.claude-plugin'), { recursive: true });
+mkdirSync(join(outDir, 'hooks'), { recursive: true });
+writeFileSync(join(outDir, '.claude-plugin', 'plugin.json'), json({
+  name: 'niro-memory',
+  version,
+  description: pkg.description,
+  author: { name: 'Niro', url: 'https://github.com/Niro-Intelligence' },
+  homepage: 'https://github.com/Niro-Intelligence/niro-memory',
+  repository: 'https://github.com/Niro-Intelligence/niro-memory',
+  license: pkg.license,
+  keywords: pkg.keywords,
+  mcpServers: { 'niro-memory': { command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/cli.js'] } },
+  hooks: './hooks/hooks.json',
+}));
+writeFileSync(join(outDir, 'hooks', 'hooks.json'), json({
+  hooks: {
+    UserPromptSubmit: [{ hooks: [hook('prompt')] }],
+    PreToolUse: [{ matcher: 'Edit|Write|MultiEdit', hooks: [hook('edit')] }],
+  },
+}));
+const FILES = ['cli.js', 'THIRD-PARTY-NOTICES.txt', join('.claude-plugin', 'plugin.json'), join('hooks', 'hooks.json')];
+
 if (check) {
-  const stale = ['cli.js', 'THIRD-PARTY-NOTICES.txt'].filter((name) => {
+  const stale = FILES.filter((name) => {
     const committed = join(root, 'dist', name);
     return !existsSync(committed) || readFileSync(committed, 'utf8').replace(/\r\n/g, '\n') !== readFileSync(join(outDir, name), 'utf8');
   });
   rmSync(outDir, { recursive: true, force: true });
   if (stale.length > 0) {
-    process.stderr.write(`dist${sep}${stale.join(` and dist${sep}`)} differ from a fresh build of src/. Run npm run build and commit dist/.\n`);
+    process.stderr.write(`${stale.map((n) => `dist${sep}${n}`).join(', ')} differ from a fresh build. Run npm run build and commit dist/.\n`);
     process.exit(1);
   }
   process.stdout.write(`dist/ matches a fresh build (${packages.size} bundled packages)\n`);

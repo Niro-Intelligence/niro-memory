@@ -2,3 +2,5 @@
 # collapsed in GitHub's diff view.
 dist/cli.js text eol=lf linguist-generated=true
 dist/THIRD-PARTY-NOTICES.txt text eol=lf linguist-generated=true
+dist/.claude-plugin/plugin.json text eol=lf linguist-generated=true
+dist/hooks/hooks.json text eol=lf linguist-generated=true
