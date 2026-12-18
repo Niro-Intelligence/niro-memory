@@ -10,14 +10,14 @@ anchors:
   - repo: niro-memory
     file: scripts/check-release.mjs
     kind: file
-    commit: 4624a77dfbd5df344c32f536f040af530ef371d5
+    commit: 97adb92510d47752f68ec76e94f4ef3225b7f3ce
   - repo: niro-memory
     file: .github/workflows/test.yml
     kind: file
     excerpt: dist/ changes only in a release
-    commit: 4624a77dfbd5df344c32f536f040af530ef371d5
+    commit: 97adb92510d47752f68ec76e94f4ef3225b7f3ce
 evidence:
-  - commit: 4624a77
+  - commit: 97adb92
     verified: true
   - test: test/cli/plugin.test.ts#releaseRule_distChangesOnlyTogetherWithANewVersion
     verified: true
