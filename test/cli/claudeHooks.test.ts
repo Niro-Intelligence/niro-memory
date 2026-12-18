@@ -79,7 +79,9 @@ const assistant = (text: string) => ({ type: 'assistant', message: { role: 'assi
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'niro-memory-home-'));
-  env = { ...process.env, NIRO_MEMORY_HOME: home };
+  // CLAUDE_CONFIG_DIR: the CLI hook checks for an installed niro-memory plugin, and the real
+  // machine's plugins must not decide what this test sees.
+  env = { ...process.env, NIRO_MEMORY_HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude') };
   repo = tempRepo('tiny-java');
   store = new FileStore(repo.storeRoot);
 });

@@ -18,7 +18,10 @@ logs/
 
 # Node
 node_modules/
-dist/
+# dist/ holds the one bundled file every install route runs; it is committed (scripts/build.mjs).
+dist/*
+!dist/cli.js
+!dist/THIRD-PARTY-NOTICES.txt
 build/
 coverage/
 *.tsbuildinfo

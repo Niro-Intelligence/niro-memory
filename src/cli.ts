@@ -5,7 +5,7 @@
  * and for looking at the store and at what was read from it.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SERVER_NAME, SERVER_VERSION, startServer } from './server.ts';
 import { findRepoRoot, findStoreRoot } from './store/paths.ts';
@@ -20,6 +20,7 @@ import { userDir } from './store/userDir.ts';
 import { chooseMany } from './cli/choose.ts';
 import { OTHER, clientListText, installClients, parseClientList } from './cli/install.ts';
 import {
+  claudePluginEnabled,
   defaultClaudeSettingsPath,
   runEditHook,
   runPromptHook,
@@ -88,6 +89,9 @@ function flag(name: string): string | undefined {
  * writes into the client's settings, so the client never sees a slow hook either.
  */
 async function runHook(verb: string): Promise<void> {
+  // Hooks from the Claude Code plugin pass --plugin. One without it was written into
+  // settings.json by the wizard; once the plugin is on, it stays quiet so notes are not shown twice.
+  if (!argv.includes('--plugin') && claudePluginEnabled()) process.exit(0);
   const limit = Number.parseInt(process.env['NIRO_MEMORY_HOOK_LIMIT_MS'] ?? '2000', 10);
   const timer = setTimeout(() => process.exit(0), limit);
   try {
@@ -146,10 +150,13 @@ switch (command) {
     process.stdout.write('\n');
     const given = flag('cli');
     const installCli = given !== undefined ? resolve(given) : lastingCliPath();
+    const settingsGiven = flag('settings');
+    const claudeSettingsPath = settingsGiven ?? defaultClaudeSettingsPath();
     const { results, succeeded, hooksInstalled } = installClients({
       ids,
       cliPath: installCli,
-      claudeSettingsPath: flag('settings') ?? defaultClaudeSettingsPath(),
+      claudeSettingsPath,
+      claudePlugin: settingsGiven === undefined ? claudePluginEnabled() : claudePluginEnabled(dirname(settingsGiven)),
       env: machineEnvironment(),
       write: (text) => process.stdout.write(text),
     });

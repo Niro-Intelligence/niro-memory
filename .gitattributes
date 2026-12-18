@@ -1,0 +1,4 @@
+# Built by scripts/build.mjs and committed for the plugins. Same bytes on every system, and
+# collapsed in GitHub's diff view.
+dist/cli.js text eol=lf linguist-generated=true
+dist/THIRD-PARTY-NOTICES.txt text eol=lf linguist-generated=true

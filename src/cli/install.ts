@@ -45,11 +45,13 @@ export interface InstallInput {
   claudeSettingsPath: string;
   env: Environment;
   write: (text: string) => void;
+  /** The niro-memory Claude Code plugin is installed and on (claudePluginEnabled). */
+  claudePlugin?: boolean;
 }
 
 /** Registers each chosen client and prints one line per client. Returns how many succeeded. */
 export function installClients(input: InstallInput): { results: Result[]; succeeded: number; hooksInstalled: boolean } {
-  const { ids, cliPath, claudeSettingsPath, env, write } = input;
+  const { ids, cliPath, claudeSettingsPath, env, write, claudePlugin = false } = input;
   const server = serverCommand(cliPath);
   const results: Result[] = [];
   let hooksInstalled = false;
@@ -62,6 +64,11 @@ export function installClients(input: InstallInput): { results: Result[]; succee
     }
     const client = findClient(id);
     if (client === undefined) continue;
+    if (id === 'claude-code' && claudePlugin) {
+      // Registering again would give Claude Code a second server and every hook twice.
+      write(`  ${client.name.padEnd(width)}  left alone: the niro-memory plugin is installed and brings the tools and hooks\n`);
+      continue;
+    }
     const result = register(client, server, env);
     results.push(result);
     const name = client.name.padEnd(width);

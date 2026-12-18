@@ -5,6 +5,7 @@
  * of the model, so the rules about what is worth recording live here rather than relying on
  * a rules file the client may or may not read. See docs/design.md 12.2.
  */
+import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -29,7 +30,22 @@ import { Session } from './session.ts';
 import { ANCHOR_KINDS, KNOWN_RECORD_TYPES, PROVENANCES, SCOPES, STATUSES } from './record/types.ts';
 
 export const SERVER_NAME = 'com.niro.memory';
-export const SERVER_VERSION = '0.0.1';
+/**
+ * The version is written once, in package.json. The build (scripts/build.mjs) puts it into the
+ * bundled file as __NIRO_MEMORY_VERSION__; running from src/ (the tests) reads package.json.
+ */
+declare const __NIRO_MEMORY_VERSION__: string | undefined;
+export const SERVER_VERSION: string =
+  typeof __NIRO_MEMORY_VERSION__ === 'string' ? __NIRO_MEMORY_VERSION__ : versionFromPackageJson();
+
+function versionFromPackageJson(): string {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: unknown };
+    return typeof pkg.version === 'string' ? pkg.version : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
 
 const INSTRUCTIONS = `Decision memory for this codebase.
 

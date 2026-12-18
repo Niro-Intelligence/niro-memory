@@ -210,6 +210,38 @@ export function defaultClaudeSettingsPath(): string {
   return join(homedir(), '.claude', 'settings.json');
 }
 
+/** What Claude Code calls our plugin: `niro-memory@<marketplace>`. */
+const PLUGIN_ID_PREFIX = 'niro-memory@';
+
+/**
+ * True when the niro-memory Claude Code plugin is installed for this user and switched on.
+ * The plugin brings its own MCP server and hooks (.claude-plugin/plugin.json), so the wizard
+ * then leaves Claude Code alone, and a hook the wizard wrote earlier into settings.json stays
+ * quiet rather than show every note twice. Only a user-scope install counts: a plugin installed
+ * for one project does not run in the others, where the older hooks are still wanted.
+ * Any file that is missing or unreadable means "not installed". Claude Code keeps both files in
+ * CLAUDE_CONFIG_DIR when that is set.
+ */
+export function claudePluginEnabled(claudeDir: string = process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude')): boolean {
+  try {
+    const installed = JSON.parse(readFileSync(join(claudeDir, 'plugins', 'installed_plugins.json'), 'utf8')) as {
+      plugins?: Record<string, unknown>;
+    };
+    const settings = JSON.parse(readFileSync(join(claudeDir, 'settings.json'), 'utf8')) as {
+      enabledPlugins?: Record<string, unknown>;
+    };
+    return Object.entries(installed.plugins ?? {}).some(
+      ([id, entries]) =>
+        id.startsWith(PLUGIN_ID_PREFIX) &&
+        Array.isArray(entries) &&
+        entries.some((e) => (e as { scope?: unknown } | null)?.scope === 'user') &&
+        settings.enabledPlugins?.[id] === true,
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Ends every hook command we write, as a shell comment, so we can tell our hooks apart. */
 const OWNER_MARK = '# niro-memory';
 

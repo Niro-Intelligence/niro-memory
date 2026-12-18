@@ -1,0 +1,13 @@
+{
+  "name": "niro-memory",
+  "version": "0.0.1",
+  "description": "Decision memory for coding agents: records why code is the way it is, keeps each reason attached to the code it explains, and hands it back before that code is changed.",
+  "mcpServers": {
+    "niro-memory": {
+      "command": "node",
+      "args": [
+        "${extensionPath}${/}dist${/}cli.js"
+      ]
+    }
+  }
+}

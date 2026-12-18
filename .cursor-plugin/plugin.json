@@ -1,0 +1,28 @@
+{
+  "name": "niro-memory",
+  "displayName": "niro-memory",
+  "version": "0.0.1",
+  "description": "Decision memory for coding agents: records why code is the way it is, keeps each reason attached to the code it explains, and hands it back before that code is changed.",
+  "author": {
+    "name": "Niro"
+  },
+  "homepage": "https://github.com/Niro-Intelligence/niro-memory",
+  "repository": "https://github.com/Niro-Intelligence/niro-memory",
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "memory",
+    "decisions",
+    "adr",
+    "code-review",
+    "agent-memory"
+  ],
+  "mcpServers": {
+    "niro-memory": {
+      "command": "node",
+      "args": [
+        "${CURSOR_PLUGIN_ROOT}/dist/cli.js"
+      ]
+    }
+  }
+}

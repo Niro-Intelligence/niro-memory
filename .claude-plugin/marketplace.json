@@ -1,0 +1,28 @@
+{
+  "name": "niro-memory",
+  "owner": {
+    "name": "Niro",
+    "url": "https://github.com/Niro-Intelligence"
+  },
+  "metadata": {
+    "description": "niro-memory, decision memory for coding agents"
+  },
+  "plugins": [
+    {
+      "name": "niro-memory",
+      "source": "./",
+      "description": "Decision memory for coding agents: records why code is the way it is, keeps each reason attached to the code it explains, and hands it back before that code is changed.",
+      "category": "development",
+      "homepage": "https://github.com/Niro-Intelligence/niro-memory",
+      "license": "Apache-2.0",
+      "keywords": [
+        "mcp",
+        "memory",
+        "decisions",
+        "adr",
+        "code-review",
+        "agent-memory"
+      ]
+    }
+  ]
+}
