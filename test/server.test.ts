@@ -13,6 +13,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -70,7 +71,10 @@ test('mcp: an agent client can connect and discover every tool', async () => {
   // `record_misstep`, then `note_used` on 2026-09-08 (the agent saying a note changed what it
   // did). Each change is a real change to the surface an agent sees, so the list is asserted
   // exactly rather than loosened to a subset.
-  assert.deepEqual(client.getServerVersion(), { name: 'com.niro.memory', version: '0.0.1' });
+  // The version the server reports is package.json's, so it moves with every release (a fixed
+  // '0.0.1' here would turn every release commit red).
+  const pkg = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')) as { version: string };
+  assert.deepEqual(client.getServerVersion(), { name: 'com.niro.memory', version: pkg.version });
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(), [
     'history',
